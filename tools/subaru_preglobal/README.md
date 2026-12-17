@@ -92,3 +92,5 @@ For each route it writes `summary.md`, `timeseries.csv`, `can_census.csv` and `e
   stop-and-go.
 - Bookmark any forward collision warning or pre-collision braking right away. Do not stage one
   on public roads.
+
+Plan and goals: see [ROADMAP.md](ROADMAP.md).
