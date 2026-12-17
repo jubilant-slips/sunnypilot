@@ -8,6 +8,13 @@ per route:
   timeseries.csv        20 Hz: speed, accel, pedals, cruise state, EyeSight longitudinal fields
   can_census.csv        every (bus, address) seen, its rate, and its DBC name if any
   es_events.csv         moments worth a human look: possible AEB/FCW, undocumented bit flips, bookmarks
+  passthrough.csv       every stretch where the car's ES_Brake carried less than the camera's (see below)
+
+Pass-through audit: the camera's ES_Brake (bus 2) is what EyeSight asks for; the ES_Brake logged as src 128 is
+what went out on the car side, whether the panda forwarded the camera's frame (stock) or openpilot sent its own
+(openpilot longitudinal). On a stock drive the two should always match, which checks the audit itself. On a
+longitudinal build, any stretch where the car got less brake, or lost the warning bits, is EyeSight's safety
+output not reaching the car.
 
 It never sends anything to the car. It only reads files.
 
@@ -50,6 +57,18 @@ ES_MSGS = {
   0x167: ("ES_LDW", None),
 }
 CAM_BUS, MAIN_BUS = 2, 0
+# Frames transmitted on bus 0 (forwarded from the camera, or sent by openpilot) are logged with src 128.
+MAIN_TX_SRC = 128
+# ES_Brake bits set by EyeSight during forward-collision warnings (route 00000005--58eec1d3e3). Not in the DBC.
+ES_BRAKE_WARNING_BITS = (16, 27)
+# The camera frames openpilot longitudinal replaces on the car side. Every bit is compared, not just the ones
+# openpilot means to change, so a safety bit no one has decoded yet still shows up if it is dropped.
+REPLACED_ES = (0x160, 0x161, 0x162)
+# A camera frame older than this is not compared: the camera side stopped logging or the relay was open.
+PASSTHROUGH_MAX_AGE = 0.15
+# One ES_Brake cycle at 20 Hz is 50 ms. A design that copies the camera's latest frame can trail it by one
+# cycle at the start of an event, so shorter stretches are counted apart from real suppression.
+PASSTHROUGH_LAG_S = 0.1
 # Bits found on route 00000005--58eec1d3e3 (2019 Outback, 2026-12-16). Each rise and fall becomes an event.
 WATCHED_BITS = {
   (CAM_BUS, 0x160, 16): "es_warning_b16",    # ES_Brake: set during 3 forward-collision warnings, no brake pressure
@@ -144,6 +163,12 @@ class RouteDecoder:
     self.watch_since = {}
     self.last_resume_sent = -math.inf
     self.segments = 0
+    self.cam_es_brake = None  # (t, dat) of the camera's latest ES_Brake
+    self.cam_latest = {}  # addr -> (t, dat), camera bus, for REPLACED_ES
+    self.bit_diffs = defaultdict(lambda: [[0] * 64, [0] * 64, 0])  # addr -> [camera 1 car 0], [camera 0 car 1], frames
+    self.pt_counts = defaultdict(int)
+    self.pt_open = {}  # kind -> episode dict while it lasts
+    self.pt_episodes = []
 
   def t(self, mono: int) -> float:
     if self.t0 is None:
@@ -223,6 +248,14 @@ class RouteDecoder:
     self.t_first[key] = min(self.t_first[key], t)
     self.t_last[key] = max(self.t_last[key], t)
     self.watch(t, bus, addr, dat)
+    if addr in REPLACED_ES and bus == CAM_BUS:
+      self.cam_latest[addr] = (t, dat)
+      if addr == 0x160:
+        self.cam_es_brake = (t, dat)
+    elif addr in REPLACED_ES and bus == MAIN_TX_SRC:
+      self.compare_bits(t, addr, dat)
+      if addr == 0x160:
+        self.audit_es_brake(t, dat)
     if addr not in ES_MSGS or bus not in (CAM_BUS, MAIN_BUS):
       return
     name, chk_byte = ES_MSGS[addr]
@@ -276,6 +309,114 @@ class RouteDecoder:
       self.rows.append({"t_s": round(t, 3), **self.cs, **{k: self.latest_es.get(k, "") for k in (
         "Cruise_Throttle", "Cruise_RPM", "Brake_Pressure", "Close_Distance", "Car_Follow", "Cruise_Button", "ES_Brake_raw")}})
 
+  # ---------- pass-through audit ----------
+
+  @staticmethod
+  def es_brake_fields(dat: bytes):
+    raw = int.from_bytes(dat[:8].ljust(8, b"\0"), "little")
+    return raw & 0xFFFF, {b: raw >> b & 1 for b in ES_BRAKE_WARNING_BITS}
+
+  def audit_es_brake(self, t, car_dat):
+    """Compare the ES_Brake the car received with the camera's latest one."""
+    if self.cam_es_brake is None or t - self.cam_es_brake[0] > PASSTHROUGH_MAX_AGE:
+      self.pt_counts["no_camera_frame"] += 1
+      return
+    cam_dat = self.cam_es_brake[1]
+    self.pt_counts["compared"] += 1
+    if car_dat == cam_dat:
+      self.pt_counts["identical"] += 1
+    cam_bp, cam_bits = self.es_brake_fields(cam_dat)
+    car_bp, car_bits = self.es_brake_fields(car_dat)
+    found = {
+      "brake_withheld": cam_bp > car_bp,
+      "warning_bits_dropped": any(cam_bits[b] and not car_bits[b] for b in ES_BRAKE_WARNING_BITS),
+    }
+    for kind, now in found.items():
+      ep = self.pt_open.get(kind)
+      if now:
+        self.pt_counts[kind] += 1
+        if ep is None:
+          ep = self.pt_open[kind] = {"kind": kind, "t_start": t, "t_end": t, "max_camera_pressure": cam_bp,
+                                     "max_car_pressure": car_bp, "max_shortfall": cam_bp - car_bp,
+                                     "cruise_enabled": self.cs.get("cruise_enabled", ""), "vEgo": self.cs.get("vEgo", ""),
+                                     "camera_raw": cam_dat.hex(), "car_raw": car_dat.hex()}
+          self.event(t, kind, f"camera {cam_dat.hex()} car {car_dat.hex()}")
+        ep["t_end"] = t
+        ep["max_camera_pressure"] = max(ep["max_camera_pressure"], cam_bp)
+        ep["max_car_pressure"] = max(ep["max_car_pressure"], car_bp)
+        ep["max_shortfall"] = max(ep["max_shortfall"], cam_bp - car_bp)
+      elif ep is not None:
+        self.close_episode(kind)
+
+  def compare_bits(self, t, addr, car_dat):
+    cam = self.cam_latest.get(addr)
+    if cam is None or t - cam[0] > PASSTHROUGH_MAX_AGE or len(cam[1]) != len(car_dat):
+      return
+    a, b = int.from_bytes(cam[1], "little"), int.from_bytes(car_dat, "little")
+    d = self.bit_diffs[addr]
+    d[2] += 1
+    for bit in range(len(car_dat) * 8):
+      ca, cb = a >> bit & 1, b >> bit & 1
+      if ca and not cb:
+        d[0][bit] += 1
+      elif cb and not ca:
+        d[1][bit] += 1
+
+  def sig_at(self, addr, bit):
+    msg = self.dbc.addr_to_msg.get(addr) if self.dbc else None
+    for name, sig in (msg.sigs.items() if msg else ()):
+      if bit in sig_bits(sig):
+        return name
+    return "not in DBC"
+
+  def bit_diff_summary(self) -> list[str]:
+    L = ["### Bits that differ between the camera's frame and the car's", "",
+         "Every bit of ES_Brake, ES_Distance and ES_Status, frame by frame. On a stock drive this table is empty. On a",
+         "longitudinal build, the fields openpilot commands are expected here; any other bit the camera set and the car",
+         "never saw is EyeSight output being dropped, and needs an explanation.", ""]
+    rows = []
+    for addr, (lost, added, n) in sorted(self.bit_diffs.items()):
+      chk = ES_MSGS[addr][1]
+      for bit in range(64):
+        if (lost[bit] or added[bit]) and not (chk is not None and bit // 8 == chk):
+          rows.append(f"| {ES_MSGS[addr][0]} | {bit} | {self.sig_at(addr, bit)} | {lost[bit]} | {added[bit]} | {n} |")
+    if not rows:
+      return L + ["None.", ""]
+    return L + ["| Message | Bit | DBC signal | Camera 1, car 0 (frames) | Camera 0, car 1 (frames) | Frames compared |",
+                "| --- | --- | --- | --- | --- | --- |"] + rows + [""]
+
+  def close_episode(self, kind):
+    ep = self.pt_open.pop(kind)
+    ep["duration_s"] = round(ep["t_end"] - ep["t_start"] + 0.05, 2)  # + one 20 Hz frame
+    ep["t_start"], ep["t_end"] = round(ep["t_start"], 2), round(ep["t_end"], 2)
+    self.pt_episodes.append(ep)
+
+  def passthrough_summary(self) -> list[str]:
+    c = self.pt_counts
+    L = ["## Did the car get what EyeSight asked for?", "",
+         "Each ES_Brake that went out on the car side (src 128) against the camera's latest frame (bus 2).", ""]
+    if not c["compared"]:
+      return L + ["No car-side ES_Brake frames to compare (no src 128 frames, or no camera frames near them).", ""]
+    def long_eps(kind):
+      return [e for e in self.pt_episodes if e["kind"] == kind and e["duration_s"] >= PASSTHROUGH_LAG_S]
+
+    L += [f"- Frames compared: {c['compared']}; byte-identical: {c['identical']} ({100 * c['identical'] / c['compared']:.2f}%)",
+          f"- Car got less brake pressure than the camera asked for: {c['brake_withheld']} frames, " +
+          f"{len(long_eps('brake_withheld'))} stretches of {PASSTHROUGH_LAG_S} s or more",
+          f"- Camera's warning bits {list(ES_BRAKE_WARNING_BITS)} missing on the car side: {c['warning_bits_dropped']} frames, " +
+          f"{len(long_eps('warning_bits_dropped'))} stretches of {PASSTHROUGH_LAG_S} s or more"]
+    if c["no_camera_frame"]:
+      L.append(f"- Not compared, no recent camera frame: {c['no_camera_frame']}")
+    L += ["", "On a stock drive every frame should be identical. Stretches are listed in passthrough.csv.", ""]
+    worst = sorted(long_eps("brake_withheld"), key=lambda e: -e["max_shortfall"])[:10]
+    if worst:
+      L += ["| Start (s) | Length (s) | Camera asked (max) | Car got (max) | Cruise engaged | Speed (m/s) |",
+            "| --- | --- | --- | --- | --- | --- |"]
+      L += [f"| {e['t_start']} | {e['duration_s']} | {e['max_camera_pressure']} | {e['max_car_pressure']} | " +
+            f"{e['cruise_enabled']} | {e['vEgo']} |" for e in worst]
+      L.append("")
+    return L + self.bit_diff_summary()
+
   # ---------- outputs ----------
 
   def write(self, out: Path):
@@ -297,6 +438,14 @@ class RouteDecoder:
       w = csv.DictWriter(f, ["t_s", "kind", "detail", "vEgo", "aEgo", "cruise_enabled", "brakePressed", "gasPressed"])
       w.writeheader()
       w.writerows(self.events)
+
+    for kind in list(self.pt_open):
+      self.close_episode(kind)
+    with open(out / "passthrough.csv", "w", newline="") as f:
+      w = csv.DictWriter(f, ["kind", "t_start", "t_end", "duration_s", "max_camera_pressure", "max_car_pressure",
+                             "max_shortfall", "cruise_enabled", "vEgo", "camera_raw", "car_raw"])
+      w.writeheader()
+      w.writerows(sorted(self.pt_episodes, key=lambda e: e["t_start"]))
 
     (out / "summary.md").write_text(self.summary())
 
@@ -349,6 +498,7 @@ class RouteDecoder:
         L.append(f"| {name}.{s} | {lo:g} | {hi:g} | {nv} |")
     L.append("")
 
+    L += self.passthrough_summary()
     L += self.fits()
 
     kinds = defaultdict(int)
@@ -361,7 +511,8 @@ class RouteDecoder:
           "- `es_brake_no_cruise`: EyeSight asked for brake pressure with cruise off. This would be pre-collision braking.",
           "- `es_standstill_on`/`es_standstill_2_on`: EyeSight is holding the car at a stop.",
           "- `sng_resume_sent`: sunnypilot sent a resume throttle while stopped; the detail shows whether EyeSight was holding.",
-          "- `undocumented_bits`: other bits outside the DBC changed on the camera bus.", ""]
+          "- `undocumented_bits`: other bits outside the DBC changed on the camera bus.",
+          "- `brake_withheld`/`warning_bits_dropped`: the car-side ES_Brake carried less than the camera's (pass-through audit).", ""]
 
     unknown = sorted({a for (b, a) in self.census if self.dbc is not None and a not in self.dbc.addr_to_msg})
     L += ["## CAN IDs not in the DBC", "", ", ".join(hex(a) for a in unknown) or "none", ""]

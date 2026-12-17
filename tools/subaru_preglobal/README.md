@@ -77,7 +77,8 @@ pip install pycapnp zstandard numpy
 python tools/subaru_preglobal/decode_route.py ~/openpilot-logs -o ~/openpilot-logs/decoded
 ```
 
-For each route it writes `summary.md`, `timeseries.csv`, `can_census.csv` and `es_events.csv`:
+For each route it writes `summary.md`, `timeseries.csv`, `can_census.csv`, `es_events.csv` and
+`passthrough.csv`:
 
 - **summary.md**: fingerprint and firmware, which EyeSight messages appear on each bus, checksum
   validity, signal ranges, bits that change but are not in the DBC, and a first look at how
@@ -85,6 +86,13 @@ For each route it writes `summary.md`, `timeseries.csv`, `can_census.csv` and `e
 - **es_events.csv**: moments worth a look. `es_brake_no_cruise` (EyeSight braking with cruise off)
   and `undocumented_bits` are the leads for finding the pre-collision braking marker; `bookmark`
   rows are where you pressed the bookmark button.
+- **passthrough.csv** and the summary's "Did the car get what EyeSight asked for?" section: every
+  ES_Brake that went out on the car side, compared with the camera's own. It lists each stretch where the
+  car got less brake pressure than EyeSight asked for, or lost EyeSight's warning bits, and every bit of
+  ES_Brake, ES_Distance and ES_Status that differs. On a stock drive it must report no differences; on a
+  longitudinal build it shows exactly what EyeSight output was dropped.
+
+Tests: `python -m pytest tools/subaru_preglobal/test_decode_route.py` (synthetic logs, no car data needed).
 
 ## What helps most
 
@@ -93,4 +101,5 @@ For each route it writes `summary.md`, `timeseries.csv`, `can_census.csv` and `e
 - Bookmark any forward collision warning or pre-collision braking right away. Do not stage one
   on public roads.
 
-Plan and goals: see [ROADMAP.md](ROADMAP.md).
+Plan and goals: see [ROADMAP.md](ROADMAP.md). Which safety features a longitudinal build keeps, and how
+each is checked: [SAFETY_FEATURES.md](SAFETY_FEATURES.md).

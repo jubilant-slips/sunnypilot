@@ -1,0 +1,118 @@
+"""
+Tests for the ES_Brake pass-through audit in decode_route.py, on synthetic rlogs.
+
+  python -m pytest tools/subaru_preglobal/test_decode_route.py
+"""
+import csv
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import decode_route as dr
+from openpilot.cereal import log
+
+DT = 0.05  # ES_Brake runs at 20 Hz
+
+
+def es_brake(pressure=0, warning=False, counter=0):
+  raw = pressure & 0xFFFF
+  if warning:
+    raw |= (1 << 16) | (1 << 27)
+  raw |= (counter & 7) << 48
+  dat = bytearray(raw.to_bytes(8, "little"))
+  dat[7] = (sum(dat) - dat[7]) % 256
+  return bytes(dat)
+
+
+def write_rlog(path: Path, frames):
+  """frames: (t, [(src, addr, dat), ...]) -> one can event per time step, after a carParams event."""
+  path.parent.mkdir(parents=True, exist_ok=True)
+  cp = log.Event.new_message(logMonoTime=1)
+  cp.init("carParams").carFingerprint = "SUBARU_OUTBACK_PREGLOBAL_2018"
+  out = [cp.to_bytes()]
+  for t, cans in frames:
+    evt = log.Event.new_message(logMonoTime=int(1e9 * t) + 2)
+    lst = evt.init("can", len(cans))
+    for i, (src, addr, dat) in enumerate(cans):
+      lst[i].src, lst[i].address, lst[i].dat = src, addr, dat
+    out.append(evt.to_bytes())
+  path.write_bytes(b"".join(out))
+
+
+def run(tmp_path, frames):
+  rlog = tmp_path / "logs" / "00000001--abcdef1234--0" / "rlog"
+  write_rlog(rlog, frames)
+  sys.argv = ["decode_route.py", str(tmp_path / "logs"), "-o", str(tmp_path / "out")]
+  dr.main()
+  out = tmp_path / "out" / "00000001--abcdef1234"
+  with open(out / "passthrough.csv") as f:
+    return list(csv.DictReader(f)), (out / "summary.md").read_text()
+
+
+def drive(cam, car, n=200):
+  """cam(i) and car(i) give frame i's camera and car-side ES_Brake (car None = not sent)."""
+  frames = []
+  for i in range(n):
+    cans = [(dr.CAM_BUS, 0x160, cam(i))]
+    if car(i) is not None:
+      cans.append((dr.MAIN_TX_SRC, 0x160, car(i)))
+    frames.append((i * DT, cans))
+  return frames
+
+
+def event(i):
+  return 60 <= i < 80  # one second of EyeSight braking with the warning bits set
+
+
+def cam_aeb(i):
+  """The camera brakes at 400 with the warning bits set during the event."""
+  return es_brake(400 if event(i) else 0, event(i), i)
+
+
+def test_stock_forwarding_is_identical(tmp_path):
+  episodes, summary = run(tmp_path, drive(cam_aeb, cam_aeb))
+  assert episodes == []
+  assert "byte-identical: 200 (100.00%)" in summary
+  assert "differ between the camera's frame and the car's" in summary
+  assert summary.split("and the car's")[1].split("##")[0].strip().endswith("None.")
+
+
+def test_long_build_that_drops_camera_braking(tmp_path):
+  def car(i):
+    return es_brake(0, False, i)  # openpilot's frame, built from the camera's SET_1 and COUNTER only
+  episodes, summary = run(tmp_path, drive(cam_aeb, car))
+  kinds = {e["kind"]: e for e in episodes}
+  assert set(kinds) == {"brake_withheld", "warning_bits_dropped"}
+  assert kinds["brake_withheld"]["max_camera_pressure"] == "400"
+  assert kinds["brake_withheld"]["max_car_pressure"] == "0"
+  assert float(kinds["brake_withheld"]["duration_s"]) == 1.0
+  assert "1 stretches of 0.1 s or more" in summary
+  # the warning bits show up as dropped, labelled as missing from the DBC
+  assert "| ES_Brake | 16 | not in DBC | 20 | 0 | 200 |" in summary
+  assert "| ES_Brake | 27 | not in DBC | 20 | 0 | 200 |" in summary
+
+
+def test_one_frame_lag_is_not_counted_as_suppression(tmp_path):
+  def car(i):
+    return cam_aeb(max(i - 1, 0))  # a pass-through that trails the camera by one cycle
+  episodes, summary = run(tmp_path, drive(cam_aeb, car))
+  assert all(float(e["duration_s"]) < dr.PASSTHROUGH_LAG_S for e in episodes)
+  assert "0 stretches of 0.1 s or more" in summary
+
+
+def test_openpilot_braking_harder_is_fine(tmp_path):
+  def cam(i):
+    return es_brake(100 if event(i) else 0, False, i)
+
+  def car(i):
+    return es_brake(300 if event(i) else 0, False, i)
+  episodes, _ = run(tmp_path, drive(cam, car))
+  assert episodes == []
+
+
+def test_stale_camera_frames_are_not_compared(tmp_path):
+  # the camera side stops logging after half a second; the car side keeps going
+  frames = [(i * DT, [(dr.MAIN_TX_SRC, 0x160, es_brake(0, False, i))] + ([(dr.CAM_BUS, 0x160, es_brake(400, True, i))] if i < 10 else []))
+            for i in range(50)]
+  _, summary = run(tmp_path, frames)
+  assert "Not compared, no recent camera frame" in summary

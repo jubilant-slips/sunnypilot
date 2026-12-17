@@ -91,6 +91,40 @@ Second drive, 2026-12-16 (route 00000005--58eec1d3e3, 14.5 min), with stop-and-g
 - The decoder now reports all of these as events: `es_warning_b16/b27`, `ldw_b51`, `brake_type_b20`,
   `es_standstill(_2)` and `sng_resume_sent`.
 
+## mpurnell1's pre-global build (checked 2026-12-17)
+
+mpurnell1 ([status repo](https://github.com/mpurnell1/subaru-long)) runs openpilot longitudinal for
+global gen1 Subarus. Since 2026-12-16 they also have a 2018-19 Outback build in test,
+`mpurnell1/subaru-preglobal-long` (sunnypilot) and `-op` (stock openpilot), driven by another
+2019 Outback owner (akelu). Read at opendbc `b1b28911` on `mpurnell1/opendbc`:
+
+- It uses the intercept design the findings doc proposed for pre-global: the panda blocks the camera's
+  ES_Brake, ES_Distance and ES_Status and openpilot sends its own, checked against longitudinal limits.
+- The 3.6R has its own tune, fitted from 34 minutes of stock EyeSight. Other 2018-19 Outbacks, keyed
+  on engine firmware, run the 2019-21 Forester tune.
+- It found two of our findings on its own:
+  - The pre-global car frames carry odd parity, and the camera faults on bad parity.
+  - The camera faults when Brake_Type's cruise-brake bit does not match what it asked for.
+- It also widens `ES_Distance.Cruise_Throttle` to 13 bits (stock reaches 4708).
+- **AEB is off** while the toggle is on, whether or not openpilot is engaged:
+  - `create_preglobal_es_brake` builds ES_Brake from `SET_1` and `COUNTER` only, so ES_Brake bits 16 and
+    27 (our FCW markers) are always zero on the car side.
+  - The gen1 stock-AEB latch is skipped on pre-global, so EyeSight's own brake pressure never reaches the car.
+  - The pre-global safety mode caps any ES_Brake at the longitudinal brake limit, so a pass-through
+    would also need a safety change, as gen1's has.
+- `distanceBars` is fixed at 0 on pre-global, because the follow-distance setting is not decoded there.
+- Its AEB pass-through for gen1 (`subaru-long-aeb`) triggers on `AEB_Status`, `stockFcw` and two LKAS
+  alerts. Pre-global has no decoded equivalent. Our ES_Brake bits 16 and 27 are the first candidate.
+
+What this changes for us:
+
+- Stages 3-6 here would rebuild what that branch already has. Our unique inputs are:
+  - the decoded FCW markers;
+  - the pass-through audit (`decode_route.py`);
+  - a second 2019 Outback's data, including the engine variant;
+  - the parts not yet decoded: AEB, follow distance, RAB.
+- Safety feature by feature: [SAFETY_FEATURES.md](SAFETY_FEATURES.md).
+
 ## Open questions
 
 - Resolved: bus 0 shows few ES_ frames because the frames the panda forwards are logged as src 128. For
