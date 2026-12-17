@@ -37,7 +37,7 @@ try:
   from opendbc.can.dbc import DBC
 except ImportError as e:
   sys.exit(f"Import failed ({e}).\nRun from a sunnypilot checkout with submodules " +
-           "(git submodule update --init opendbc_repo) and install: pip install pycapnp zstandard")
+           "(git submodule update --init opendbc_repo) and install: pip install pycapnp zstandard numpy")
 
 # EyeSight (camera) messages on the pre-global platform. Bus 2 = camera side of the harness (stock values),
 # bus 0 = car side (what the car actually receives; openpilot replaces 0x161 and 0x164 there).
@@ -360,6 +360,12 @@ def main():
   for route, files in routes.items():
     print(f"{route}: {len(files)} segment(s)")
     dec = RouteDecoder(route)
+    # carParams is published a few seconds after startup; find the fingerprint first so early frames decode too
+    for f in files:
+      fp = next((e.carParams.carFingerprint for e in read_events(f) if e.which() == "carParams"), None)
+      if fp:
+        dec.set_dbc(fp)
+        break
     for f in files:
       dec.segments += 1
       for evt in read_events(f):

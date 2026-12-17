@@ -68,12 +68,12 @@ every 10 minutes and does nothing when the device is off or away.
 
 ## 3. Decode
 
-Needs a checkout of this repo with the opendbc submodule, and two Python packages:
+Needs a checkout of this repo with the opendbc submodule, and three Python packages:
 
 ```sh
 git submodule update --init opendbc_repo
 python3 -m venv ~/.venvs/sp-logs && source ~/.venvs/sp-logs/bin/activate
-pip install pycapnp zstandard
+pip install pycapnp zstandard numpy
 python tools/subaru_preglobal/decode_route.py ~/openpilot-logs -o ~/openpilot-logs/decoded
 ```
 

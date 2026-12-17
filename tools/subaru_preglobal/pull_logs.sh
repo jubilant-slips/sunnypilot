@@ -75,7 +75,8 @@ while read -r root seg file size; do
   fi
   mkdir -p "$DEST/$seg"
   tmp="$local_file.part"
-  if "${SSH[@]}" "cat '$root/$seg/$file'" > "$tmp" && [[ "$(wc -c < "$tmp" | tr -d ' ')" == "$size" ]]; then
+  # -n: keep ssh from reading stdin, which is the listing this loop reads from
+  if ssh -n "${SSH_OPTS[@]}" "$COMMA_USER@$COMMA_HOST" "cat '$root/$seg/$file'" > "$tmp" && [[ "$(wc -c < "$tmp" | tr -d ' ')" == "$size" ]]; then
     mv "$tmp" "$local_file"
     copied=$((copied + 1))
     log "copied $seg/$file ($size bytes)"
