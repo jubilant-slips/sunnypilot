@@ -1,6 +1,6 @@
 # For mpurnell1/opendbc `subaru-preglobal-long`: read the follow-distance setting on pre-global
 
-Status: ready to send. Not yet shared.
+Status: sent as https://github.com/mpurnell1/opendbc/pull/2 (2026-12-17).
 
 ## Finding
 
