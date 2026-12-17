@@ -28,9 +28,9 @@ not by building a separate port. That branch already drives a 2018-19 Outback, w
 
 | Stage | Goal | Done when | Status |
 | --- | --- | --- | --- |
-| 1. Stock signatures | Capture and decode each safety feature on stock, toggle off: FCW, the follow-distance setting, pre-collision throttle management, RAB if fitted, and AEB. See SAFETY_FEATURES.md | Every feature has a logged CAN signature, or is marked not fitted | In progress (FCW done; distance-button drive logged 2026-12-17, not yet decoded) |
+| 1. Stock signatures | Capture and decode each safety feature on stock, toggle off: FCW, the follow-distance setting, pre-collision throttle management, RAB if fitted, and AEB. See SAFETY_FEATURES.md | Every feature has a logged CAN signature, or is marked not fitted | In progress (FCW and follow distance done) |
 | 2. Align with mpurnell1 | Send the FCW-bit finding and the audit tool. Agree how to contribute: PRs against `mpurnell1/opendbc` `subaru-preglobal-long`, and access to the other 2019 owner's build routes | They have replied and we agree on the route for changes | Not started |
-| 3. Follow distance | Decode the pre-global follow-distance setting and send a PR, so `distanceBars` stops reading 0 | PR merged on their branch | Not started |
+| 3. Follow distance | Decode the pre-global follow-distance setting and send a PR, so `distanceBars` stops reading 0 | PR merged on their branch | Decoded; change written up in `upstream/01-preglobal-distance-bars.md`, not yet sent |
 | 4. Audit their build offline | Run the pass-through audit on shared build routes. Write down which differences are by design | Every reported difference is explained | Not started |
 | 5. FCW bits through | openpilot's ES_Brake copies ES_Brake bits 16 and 27 from the camera's frame, with a unit test that replays the three recorded FCW events | Test passes on recorded frames, PR merged; the audit on a build drive shows no FCW bits dropped | Not started |
 | 6. Drive their build on the 2.5 | After a written test plan: toggle on but disengaged first (audit only), then engaged. Fit a 2.5 tune from stock cruise data, as they did for the 3.6R (34 min stock, 12 of them cruise) | Audit clean apart from known items; 2.5 tune PR merged | Not started |
@@ -97,6 +97,25 @@ Second drive, 2026-12-16 (route 00000005--58eec1d3e3, 14.5 min), with stop-and-g
   writes ES_Brake must pass bits 16 and 27 through.
 - The decoder now reports all of these as events: `es_warning_b16/b27`, `ldw_b51`, `brake_type_b20`,
   `es_standstill(_2)` and `sng_resume_sent`.
+
+## Third pull, 2026-12-17
+
+Routes 00000006--f422d04dc3 (3.3 min) and 00000007--e9b4de6c02 (3.7 min), stock sunnypilot, pulled
+over Remote Control from the Mac.
+
+- **Follow distance is decoded.** `ES_DashStatus.Cruise_Distance` (bits 21-23, already in the DBC) reads
+  0 with cruise main off, and 2 when main came on. It then stepped once per press of the wheel rocker,
+  with main on and not set: 3, 4, 3, 2, 1, 2, 3, 4, 3, 2, 1. Four levels, 1-4, as on global.
+  mpurnell1's build sets `distanceBars` to 0 on pre-global; the fix is in `upstream/01-preglobal-distance-bars.md`.
+- **The pass-through audit is validated on stock.** After two fixes found on these drives, every
+  car-side ES_Brake matched the camera's byte for byte: 17,272 frames on 00000005 (with its three FCWs),
+  3,837 on 00000006 and 4,299 on 00000007. The only other difference is `ES_Distance.Cruise_Button`,
+  which stock sunnypilot sets itself.
+  - Fix 1: in each CAN batch the panda lists its echo (src 128) ahead of the received frame, at the
+    same time. Received frames are now handled first.
+  - Fix 2: the button finder caught relay start-up traffic, because the bookmark was 26 s after boot.
+    It now drops bits that change on more than 2% of their message's frames.
+- The automatic pull (launchd) is not installed on the Mac, so drives only arrive when pulled by hand.
 
 ## mpurnell1's pre-global build (checked 2026-12-17)
 

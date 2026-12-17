@@ -19,7 +19,7 @@ whenever the toggle is on, engaged or not: in the driveway, in reverse, with cru
 | Forward collision warning (FCW) | EyeSight camera | ES_Brake bits 16 and 27 (not in the DBC), ES_LDW bit 51. The brake module answers with Brake_Type bit 20 within 20 ms | Yes: 3 events, route 00000005--58eec1d3e3 | **Partly lost.** The ES_LDW path passes through, so the chime probably still sounds (unconfirmed). Bits 16 and 27 are zeroed, so whatever the brake module does with them (likely brake pre-fill) stops |
 | Pre-collision throttle management | EyeSight camera | Unknown. Possibly an ES_Distance or ES_Status bit | No | **Unknown.** ES_Status is rebuilt from four fields; every other bit is zeroed |
 | Adaptive cruise | EyeSight camera | ES_Distance throttle, ES_Status RPM, ES_Brake pressure | Yes | Replaced by openpilot, by design |
-| Follow-distance setting | Wheel rocker, kept by the camera | Not decoded on pre-global. Global cameras report 1-4 in `ES_DashStatus.Cruise_Distance` | Not yet looked for | Reads 0 on pre-global, so openpilot's personality cannot follow the wheel button |
+| Follow-distance setting | Wheel rocker, kept by the camera | `ES_DashStatus.Cruise_Distance` (bits 21-23): 1-4, 0 with cruise main off, as on global | Yes, route 00000007--e9b4de6c02 | Reads 0 on pre-global, so openpilot's personality cannot follow the wheel button. One-line fix: `upstream/01-preglobal-distance-bars.md` |
 | Lead vehicle start alert | EyeSight camera | Probably ES_DashStatus | No | Probably kept (pass-through), unconfirmed |
 | Lane departure and sway warning | EyeSight camera | ES_LDW | Yes | Kept (pass-through). sunnypilot steers, so lane keep assist itself is already replaced |
 | Reverse Automatic Braking (RAB), if fitted | Rear sonar, brakes through the brake module | Car bus. Not identified yet | No | Not touched directly. But the Brake_Type and Throttle copies run in reverse too, and an EyeSight fault in reverse has already happened once on this build (opendbc `85cf8209`). Whether RAB still works after an EyeSight fault is unknown |
@@ -31,8 +31,9 @@ whenever the toggle is on, engaged or not: in the driveway, in reverse, with cru
    stock sunnypilot (toggle off) and decode it. FCW is done (3 events). AEB, RAB and the distance
    setting are not.
 2. **Check the checker.** Run `decode_route.py` on stock drives. The pass-through audit must report
-   100% byte-identical ES_Brake and an empty bit-difference table. If it does not, the tool is wrong,
-   not the car.
+   100% byte-identical ES_Brake, and no bit differences apart from sunnypilot's own `Cruise_Button`. If
+   it does not, the tool is wrong, not the car. Done 2026-12-17: 25,408 frames on three stock drives, all
+   identical.
 3. **Audit every build drive.** On a longitudinal build, the audit lists each stretch where the car got
    less brake than EyeSight asked for, and every bit EyeSight set that the car never saw. Each line
    must be explained: either openpilot owns that field by design, or it is a safety output being dropped.
@@ -44,10 +45,7 @@ whenever the toggle is on, engaged or not: in the driveway, in reverse, with cru
 
 ## Data to collect next (all passive, stock sunnypilot, toggle off)
 
-- **Follow distance:** press the distance button through every level, a few seconds apart, and
-  bookmark the first press. The decoder's button finder lists the bits that change around the
-  bookmark. First drive done 2026-12-17 with cruise off. Global cameras only step the setting with
-  cruise main on, so if only the button bit shows, repeat with main on (not set).
+- **Follow distance:** done 2026-12-17 (see above).
 - **Following at each setting:** a few minutes of steady highway following at each distance level. This
   gives EyeSight's gap and closing behavior per setting, to compare with openpilot's personalities.
   The actuator tune (throttle and brake to acceleration) does not depend on the setting, so all stock
