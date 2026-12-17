@@ -92,6 +92,11 @@ For each route it writes `summary.md`, `timeseries.csv`, `can_census.csv`, `es_e
   ES_Brake, ES_Distance and ES_Status that differs. On a stock drive it must report no differences; on a
   longitudinal build it shows exactly what EyeSight output was dropped.
 
+- **bookmark_bits.csv** and the summary's "button finder" section: every bit, on any message and bus, that
+  changed at least twice within 60 s of a bookmark and no more often in the rest of the drive. Bookmark,
+  then press a button a few times: the button shows as a bit pulsing per press, and the setting it changes
+  as bits stepping on the same presses.
+
 Tests: `python -m pytest tools/subaru_preglobal/test_decode_route.py` (synthetic logs, no car data needed).
 
 ## What helps most

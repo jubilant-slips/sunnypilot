@@ -24,12 +24,16 @@ def es_brake(pressure=0, warning=False, counter=0):
   return bytes(dat)
 
 
-def write_rlog(path: Path, frames):
+def write_rlog(path: Path, frames, bookmarks=()):
   """frames: (t, [(src, addr, dat), ...]) -> one can event per time step, after a carParams event."""
   path.parent.mkdir(parents=True, exist_ok=True)
   cp = log.Event.new_message(logMonoTime=1)
   cp.init("carParams").carFingerprint = "SUBARU_OUTBACK_PREGLOBAL_2018"
   out = [cp.to_bytes()]
+  for t in bookmarks:
+    bm = log.Event.new_message(logMonoTime=int(1e9 * t) + 3)
+    bm.init("userBookmark")
+    out.append(bm.to_bytes())
   for t, cans in frames:
     evt = log.Event.new_message(logMonoTime=int(1e9 * t) + 2)
     lst = evt.init("can", len(cans))
@@ -39,9 +43,9 @@ def write_rlog(path: Path, frames):
   path.write_bytes(b"".join(out))
 
 
-def run(tmp_path, frames):
+def run(tmp_path, frames, bookmarks=()):
   rlog = tmp_path / "logs" / "00000001--abcdef1234--0" / "rlog"
-  write_rlog(rlog, frames)
+  write_rlog(rlog, frames, bookmarks)
   sys.argv = ["decode_route.py", str(tmp_path / "logs"), "-o", str(tmp_path / "out")]
   dr.main()
   out = tmp_path / "out" / "00000001--abcdef1234"
@@ -116,3 +120,29 @@ def test_stale_camera_frames_are_not_compared(tmp_path):
             for i in range(50)]
   _, summary = run(tmp_path, frames)
   assert "Not compared, no recent camera frame" in summary
+
+
+def test_button_finder_picks_the_pressed_bit(tmp_path):
+  # 10 minutes at 10 Hz on one camera message: bits 0-3 a rolling counter, bit 21 pulses for each of 6 presses
+  # a few seconds after the bookmark at 300 s, bits 40-41 step a setting 1 -> 4 -> 1 on those presses, and
+  # bit 50 flips a few times far from the bookmark.
+  presses = [305, 310, 315, 320, 325, 330]
+  levels = [2, 3, 4, 3, 2, 1]
+  frames = []
+  for i in range(6000):
+    t = i * 0.1
+    level = next((lv for p, lv in zip(reversed(presses), reversed(levels), strict=True) if t >= p), 1)
+    pressed = any(p <= t < p + 0.3 for p in presses)
+    far = 50 <= t < 60 or 500 <= t < 510 or 550 <= t < 560
+    raw = (i % 16) | (pressed << 21) | (level - 1) << 40 | far << 50
+    frames.append((t, [(dr.CAM_BUS, 0x166, raw.to_bytes(8, "little"))]))
+  rlog = tmp_path / "logs" / "00000001--abcdef1234--0" / "rlog"
+  write_rlog(rlog, frames, bookmarks=[300.0])
+  sys.argv = ["decode_route.py", str(tmp_path / "logs"), "-o", str(tmp_path / "out")]
+  dr.main()
+  with open(tmp_path / "out" / "00000001--abcdef1234" / "bookmark_bits.csv") as f:
+    rows = list(csv.DictReader(f))
+  bits = {int(r["bit"]): r for r in rows}
+  assert set(bits) == {21, 40, 41}
+  assert bits[21]["changes_near_bookmark"] == "12" and bits[21]["changes_elsewhere"] == "0"
+  assert bits[21]["message"] == "ES_DashStatus"

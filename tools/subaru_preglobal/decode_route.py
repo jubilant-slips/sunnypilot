@@ -9,6 +9,7 @@ per route:
   can_census.csv        every (bus, address) seen, its rate, and its DBC name if any
   es_events.csv         moments worth a human look: possible AEB/FCW, undocumented bit flips, bookmarks
   passthrough.csv       every stretch where the car's ES_Brake carried less than the camera's (see below)
+  bookmark_bits.csv     bits on any message that change near a bookmark and stay quiet otherwise (button finder)
 
 Pass-through audit: the camera's ES_Brake (bus 2) is what EyeSight asks for; the ES_Brake logged as src 128 is
 what went out on the car side, whether the panda forwarded the camera's frame (stock) or openpilot sent its own
@@ -64,6 +65,10 @@ ES_BRAKE_WARNING_BITS = (16, 27)
 # The camera frames openpilot longitudinal replaces on the car side. Every bit is compared, not just the ones
 # openpilot means to change, so a safety bit no one has decoded yet still shows up if it is dropped.
 REPLACED_ES = (0x160, 0x161, 0x162)
+# Button finder: bits that change within this many seconds of a bookmark, and seldom elsewhere, are listed.
+BOOKMARK_WINDOW_S = 60.0
+# A bit that changes more often than this over the drive is a counter, checksum or live value, not a button.
+BIT_TIMES_CAP = 2000
 # A camera frame older than this is not compared: the camera side stopped logging or the relay was open.
 PASSTHROUGH_MAX_AGE = 0.15
 # One ES_Brake cycle at 20 Hz is 50 ms. A design that copies the camera's latest frame can trail it by one
@@ -164,6 +169,11 @@ class RouteDecoder:
     self.last_resume_sent = -math.inf
     self.segments = 0
     self.cam_es_brake = None  # (t, dat) of the camera's latest ES_Brake
+    self.bookmarks = []
+    self.prev_any = {}  # (bus, addr) -> bytes, every message on buses 0-2
+    self.bit_times = defaultdict(list)  # (bus, addr, bit) -> change times, until BIT_TIMES_CAP
+    self.bit_noisy = set()
+    self.bit_last_value = {}  # (bus, addr, bit) -> value after its last change
     self.cam_latest = {}  # addr -> (t, dat), camera bus, for REPLACED_ES
     self.bit_diffs = defaultdict(lambda: [[0] * 64, [0] * 64, 0])  # addr -> [camera 1 car 0], [camera 0 car 1], frames
     self.pt_counts = defaultdict(int)
@@ -210,6 +220,7 @@ class RouteDecoder:
           self.event(t, flag, "carState flag rose")
         self.prev_flags[flag] = v
     elif which in ("userBookmark", "bookmarkButton"):
+      self.bookmarks.append(t)
       self.event(t, "bookmark", "user bookmark pressed")
     elif which == "can":
       for c in evt.can:
@@ -248,6 +259,8 @@ class RouteDecoder:
     self.t_first[key] = min(self.t_first[key], t)
     self.t_last[key] = max(self.t_last[key], t)
     self.watch(t, bus, addr, dat)
+    if bus < 3:
+      self.track_bits(t, bus, addr, dat)
     if addr in REPLACED_ES and bus == CAM_BUS:
       self.cam_latest[addr] = (t, dat)
       if addr == 0x160:
@@ -308,6 +321,68 @@ class RouteDecoder:
       # ES_Distance arrives at ~20 Hz: use it as the sample clock
       self.rows.append({"t_s": round(t, 3), **self.cs, **{k: self.latest_es.get(k, "") for k in (
         "Cruise_Throttle", "Cruise_RPM", "Brake_Pressure", "Close_Distance", "Car_Follow", "Cruise_Button", "ES_Brake_raw")}})
+
+  # ---------- button finder ----------
+
+  def track_bits(self, t, bus, addr, dat):
+    key = (bus, addr)
+    prev = self.prev_any.get(key)
+    self.prev_any[key] = dat
+    if prev is None or len(prev) != len(dat):
+      return
+    cur = int.from_bytes(dat, "little")
+    diff = int.from_bytes(prev, "little") ^ cur
+    while diff:
+      low = diff & -diff
+      bit = low.bit_length() - 1
+      diff ^= low
+      k = (bus, addr, bit)
+      if k in self.bit_noisy:
+        continue
+      times = self.bit_times[k]
+      times.append(t)
+      self.bit_last_value[k] = cur >> bit & 1
+      if len(times) > BIT_TIMES_CAP:
+        self.bit_noisy.add(k)
+        del self.bit_times[k]
+
+  def bookmark_candidates(self):
+    """Bits that change near a bookmark and rarely anywhere else, most specific first."""
+    if not self.bookmarks:
+      return []
+    def near(x):
+      return any(abs(x - b) <= BOOKMARK_WINDOW_S for b in self.bookmarks)
+
+    rows = []
+    for (bus, addr, bit), times in self.bit_times.items():
+      inside = [x for x in times if near(x)]
+      outside = len(times) - len(inside)
+      if len(inside) < 2 or outside > len(inside):
+        continue
+      msg = self.dbc.addr_to_msg.get(addr) if self.dbc else None
+      rows.append({"bus": bus, "address_hex": hex(addr), "message": msg.name if msg else "", "bit": bit,
+                   "dbc_signal": self.sig_at(addr, bit) if msg else "not in DBC",
+                   "changes_near_bookmark": len(inside), "changes_elsewhere": outside,
+                   "change_times_s": " ".join(f"{x:.2f}" for x in inside[:40])})
+    rows.sort(key=lambda r: (r["changes_elsewhere"] / r["changes_near_bookmark"], -r["changes_near_bookmark"]))
+    return rows
+
+  def bookmark_summary(self, rows) -> list[str]:
+    L = ["## Bits that change near bookmarks (button finder)", ""]
+    if not self.bookmarks:
+      return L + ["No bookmarks in this route.", ""]
+    L += [f"Bookmarks at {', '.join(f'{b:.1f}' for b in self.bookmarks)} s. Bits that changed at least twice within " +
+          f"{BOOKMARK_WINDOW_S:.0f} s of one, and no more often elsewhere in the drive. A button shows as a bit pulsing once " +
+          "per press; a setting it changes shows as one or more bits stepping on the same presses. Full list in bookmark_bits.csv.", ""]
+    if not rows:
+      return L + ["None found.", ""]
+    L += ["| Bus | Message | Bit | DBC signal | Changes near | Elsewhere | First change times (s) |",
+          "| --- | --- | --- | --- | --- | --- | --- |"]
+    for r in rows[:30]:
+      name = r["message"] or r["address_hex"]
+      L.append(f"| {r['bus']} | {name} | {r['bit']} | {r['dbc_signal']} | {r['changes_near_bookmark']} | " +
+               f"{r['changes_elsewhere']} | {' '.join(r['change_times_s'].split()[:8])} |")
+    return L + [""]
 
   # ---------- pass-through audit ----------
 
@@ -447,6 +522,13 @@ class RouteDecoder:
       w.writeheader()
       w.writerows(sorted(self.pt_episodes, key=lambda e: e["t_start"]))
 
+    self.bm_rows = self.bookmark_candidates()
+    with open(out / "bookmark_bits.csv", "w", newline="") as f:
+      w = csv.DictWriter(f, ["bus", "address_hex", "message", "bit", "dbc_signal", "changes_near_bookmark",
+                             "changes_elsewhere", "change_times_s"])
+      w.writeheader()
+      w.writerows(self.bm_rows)
+
     (out / "summary.md").write_text(self.summary())
 
   def msg_name(self, addr):
@@ -499,6 +581,7 @@ class RouteDecoder:
     L.append("")
 
     L += self.passthrough_summary()
+    L += self.bookmark_summary(getattr(self, "bm_rows", []))
     L += self.fits()
 
     kinds = defaultdict(int)

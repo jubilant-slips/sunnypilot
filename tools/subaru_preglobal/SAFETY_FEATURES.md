@@ -44,10 +44,10 @@ whenever the toggle is on, engaged or not: in the driveway, in reverse, with cru
 
 ## Data to collect next (all passive, stock sunnypilot, toggle off)
 
-- **Follow distance:** with cruise main on, press the distance button through every level, a few
-  seconds apart, and bookmark the first press. Do this once parked and once while following on the
-  road. The decoder's `undocumented_bits` events on ES_Distance and ES_DashStatus should show which
-  bits step.
+- **Follow distance:** press the distance button through every level, a few seconds apart, and
+  bookmark the first press. The decoder's button finder lists the bits that change around the
+  bookmark. First drive done 2026-12-17 with cruise off. Global cameras only step the setting with
+  cruise main on, so if only the button bit shows, repeat with main on (not set).
 - **Following at each setting:** a few minutes of steady highway following at each distance level. This
   gives EyeSight's gap and closing behavior per setting, to compare with openpilot's personalities.
   The actuator tune (throttle and brake to acceleration) does not depend on the setting, so all stock

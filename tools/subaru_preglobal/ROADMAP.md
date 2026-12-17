@@ -4,33 +4,40 @@ The findings doc "Subaru longitudinal and EyeSight AEB in sunnypilot"
 (https://claude.ai/artifact/WG4msdhqTJr4KngiHenUF5) is the source of truth for the plan and its
 status. This file mirrors its stages and gates next to the tools, and keeps the working findings.
 
-Car: 2019 Subaru Outback, pre-global, fingerprint `SUBARU_OUTBACK_PREGLOBAL_2018`
+Car: 2019 Subaru Outback 2.5, pre-global, fingerprint `SUBARU_OUTBACK_PREGLOBAL_2018`
 (opendbc DBC `opendbc/dbc/generator/subaru/subaru_outback_2019.dbc`, which already covers 2018-19).
 Runs sunnypilot staging.
 
 ## Goal
 
 openpilot speed control on the 2019 Outback, with EyeSight's pre-collision braking always able to
-reach the brakes.
+reach the brakes. We get there by contributing to mpurnell1's pre-global branch
+(`mpurnell1/subaru-preglobal-long`, opendbc branch `subaru-preglobal-long` on `mpurnell1/opendbc`),
+not by building a separate port. That branch already drives a 2018-19 Outback, with AEB off.
 
 ## Ground rules
 
-- Stages 1-4 send nothing to the car.
-- No stage starts until the one before it meets its gate.
-- Nothing is sent onto the CAN bus without a written test plan that both of us have agreed to.
+- Installing any longitudinal branch counts as sending to the car. It needs a written test plan that
+  both of us have agreed to first, the same as any other CAN change.
+- Stock data and decoding come before changes; every change comes with a replay or unit test.
+- Every drive on a longitudinal build goes through the pass-through audit, and every difference it
+  reports is explained before the next drive.
 - Never stage a warning or pre-collision event on public roads.
 
 ## Stages
 
 | Stage | Goal | Done when | Status |
 | --- | --- | --- | --- |
-| 1. Data | About 10+ hours of stock-cruise driving: highway, hills, following, stop and go. Bookmark any FCW, lane departure or pre-collision braking as it happens | Enough samples to fit throttle and brake maps, plus at least a few warning events | In progress |
-| 2. Decode | Find the AEB marker in `ES_Brake` (0x160). Decode the warnings (FCW, lead departed, `ES_LDW`). Name the unknown ES fields and the ~28 unmapped IDs seen while driving. Add checksum and counter signals for the 5 car messages the pre-global safety code reads | Every changing ES bit is explained and holds across a week of drives; DBC changes are in a PR | In progress |
-| 3. Model and shadow mode | Fit acceleration against `Cruise_Throttle` and `Brake_Pressure` across speed and grade, with delay. Run openpilot's planner and an AEB detector offline and on the device, logging only | The model predicts drives it was not fit on; the AEB detector matches every bookmarked event with no false positives over weeks | Not started |
-| 4. Safety code first | Turn on checksum and counter checks in `subaru_preglobal.h`. Add pre-global longitudinal limits and a rule that EyeSight's own braking always gets through. Unit tests plus replays of logged drives | Tests pass, and every logged EyeSight braking moment replays to the car unchanged | Not started |
-| 5. Throttle veto | openpilot may only ask for less throttle than EyeSight; `ES_Brake` is never written. Empty lot first, then roads | Written test plan followed; logs reviewed after every step | Not started |
-| 6. Braking | Merge openpilot's brake request with EyeSight's; EyeSight's AEB always wins | AEB verified in a closed lot with a soft target, with openpilot engaged and disengaged | Not started |
-| 7. Upstream | PR to sunnypilot | A few other pre-global owners have tested it | Not started |
+| 1. Stock signatures | Capture and decode each safety feature on stock, toggle off: FCW, the follow-distance setting, pre-collision throttle management, RAB if fitted, and AEB. See SAFETY_FEATURES.md | Every feature has a logged CAN signature, or is marked not fitted | In progress (FCW done; distance-button drive logged 2026-12-17, not yet decoded) |
+| 2. Align with mpurnell1 | Send the FCW-bit finding and the audit tool. Agree how to contribute: PRs against `mpurnell1/opendbc` `subaru-preglobal-long`, and access to the other 2019 owner's build routes | They have replied and we agree on the route for changes | Not started |
+| 3. Follow distance | Decode the pre-global follow-distance setting and send a PR, so `distanceBars` stops reading 0 | PR merged on their branch | Not started |
+| 4. Audit their build offline | Run the pass-through audit on shared build routes. Write down which differences are by design | Every reported difference is explained | Not started |
+| 5. FCW bits through | openpilot's ES_Brake copies ES_Brake bits 16 and 27 from the camera's frame, with a unit test that replays the three recorded FCW events | Test passes on recorded frames, PR merged; the audit on a build drive shows no FCW bits dropped | Not started |
+| 6. Drive their build on the 2.5 | After a written test plan: toggle on but disengaged first (audit only), then engaged. Fit a 2.5 tune from stock cruise data, as they did for the 3.6R (34 min stock, 12 of them cruise) | Audit clean apart from known items; 2.5 tune PR merged | Not started |
+| 7. Pre-global AEB pass-through | Decode the AEB marker (closed lot, soft target). Give their stock-AEB latch a pre-global trigger and a matching safety rule | AEB verified in a closed lot with a soft target, toggle on, both engaged and disengaged | Not started |
+
+Separate from these stages: the parity fix for stock sunnypilot stop-and-go (`test_plans/01`) still
+applies to sunnypilot without longitudinal. mpurnell1's branch fixes parity in its own relay.
 
 ## Findings so far
 
