@@ -188,3 +188,11 @@ def test_button_finder_ignores_relay_startup_traffic(tmp_path):
     rows = list(csv.DictReader(f))
   assert [(r["address_hex"], r["bit"]) for r in rows] == [("0x166", "21")]
   assert "Bookmarks at 26.2 s." in (out / "summary.md").read_text()
+
+
+def test_legacy_fingerprint_names_load_the_dbc():
+  for old, new in dr.LEGACY_FINGERPRINTS.items():
+    assert new in dr.PREGLOBAL_DBCS
+    dec = dr.RouteDecoder("r")
+    dec.set_dbc(old)
+    assert dec.dbc is not None and 0x160 in dec.dbc.addr_to_msg, old

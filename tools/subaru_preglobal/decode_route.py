@@ -99,6 +99,16 @@ PREGLOBAL_DBCS = {
   "SUBARU_LEGACY_PREGLOBAL": "subaru_outback_2015_generated",
   "SUBARU_FORESTER_PREGLOBAL": "subaru_forester_2017_generated",
 }
+# Logs from before the 2024 platform rename carry the old fingerprint names: those in opendbc car/fingerprints.py
+# MIGRATION, plus the 2020 names it does not list (seen in comma's CI routes for these cars).
+LEGACY_FINGERPRINTS = {
+  "SUBARU OUTBACK 2018 - 2019": "SUBARU_OUTBACK_PREGLOBAL_2018",
+  "SUBARU OUTBACK 2015 - 2017": "SUBARU_OUTBACK_PREGLOBAL",
+  "SUBARU OUTBACK 2015 - 2018": "SUBARU_OUTBACK_PREGLOBAL",
+  "SUBARU LEGACY 2015 - 2018": "SUBARU_LEGACY_PREGLOBAL",
+  "SUBARU FORESTER 2017 - 2018": "SUBARU_FORESTER_PREGLOBAL",
+  "SUBARU FORESTER 2017": "SUBARU_FORESTER_PREGLOBAL",
+}
 # Global-platform constant, for comparison only: BRAKE_MAX 600 ~ -3.5 m/s^2 (opendbc subaru/values.py)
 GLOBAL_BRAKE_SLOPE = -3.5 / 600
 SEG_RE = re.compile(r"^(?P<route>.+)--(?P<seg>\d+)$")
@@ -199,7 +209,7 @@ class RouteDecoder:
     return {k: self.cs.get(k, "") for k in ("vEgo", "aEgo", "cruise_enabled", "brakePressed", "gasPressed")}
 
   def set_dbc(self, fingerprint: str):
-    name = PREGLOBAL_DBCS.get(fingerprint)
+    name = PREGLOBAL_DBCS.get(LEGACY_FINGERPRINTS.get(fingerprint, fingerprint))
     if name and self.dbc is None:
       self.dbc = DBC(name)
       self.uncovered = {}
