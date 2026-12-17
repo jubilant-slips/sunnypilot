@@ -115,7 +115,10 @@ over Remote Control from the Mac.
     same time. Received frames are now handled first.
   - Fix 2: the button finder caught relay start-up traffic, because the bookmark was 26 s after boot.
     It now drops bits that change on more than 2% of their message's frames.
-- The automatic pull (launchd) is not installed on the Mac, so drives only arrive when pulled by hand.
+- The automatic pull (launchd, every 10 minutes) was installed on the Mac the same day. Its first run
+  logged the device as unreachable, which may just mean the device had shut down. If `pull.log` still
+  says "not reachable" while the device is on, allow Local Network access for background jobs in macOS
+  (System Settings, Privacy & Security, Local Network).
 
 ## mpurnell1's pre-global build (checked 2026-12-17)
 
