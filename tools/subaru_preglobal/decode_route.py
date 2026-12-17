@@ -232,7 +232,9 @@ class RouteDecoder:
         self.bookmarks.append(t)
       self.event(t, "bookmark", "user bookmark pressed")
     elif which == "can":
-      for c in evt.can:
+      # Within one batch the panda lists its echo of a forwarded frame (src 128+) ahead of the received frame it
+      # came from, both with the same time. Received frames go first so the audit can pair each echo with its source.
+      for c in sorted(evt.can, key=lambda c: c.src >= 128):
         self.handle_can(t, c.src, c.address, bytes(c.dat))
     elif which == "sendcan":
       for c in evt.sendcan:

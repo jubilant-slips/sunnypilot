@@ -81,6 +81,14 @@ def test_stock_forwarding_is_identical(tmp_path):
   assert summary.split("and the car's")[1].split("##")[0].strip().endswith("None.")
 
 
+def test_forwarded_echo_listed_before_its_source_in_one_batch(tmp_path):
+  # Real logs (route 00000007--e9b4de6c02): each can event lists the src 128 echo first, then the camera frame.
+  frames = [(i * DT, [(dr.MAIN_TX_SRC, 0x160, cam_aeb(i)), (dr.CAM_BUS, 0x160, cam_aeb(i))]) for i in range(200)]
+  episodes, summary = run(tmp_path, frames)
+  assert episodes == []
+  assert "byte-identical: 200 (100.00%)" in summary
+
+
 def test_forwarded_echo_logged_after_the_next_camera_frame(tmp_path):
   # Real logs: the panda's echo of forwarded frame i lands after the camera's frame i + 1.
   frames = []
