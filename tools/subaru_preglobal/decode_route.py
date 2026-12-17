@@ -50,6 +50,18 @@ ES_MSGS = {
   0x167: ("ES_LDW", None),
 }
 CAM_BUS, MAIN_BUS = 2, 0
+# Bits found on route 00000005--58eec1d3e3 (2019 Outback, 2026-12-16). Each rise and fall becomes an event.
+WATCHED_BITS = {
+  (CAM_BUS, 0x160, 16): "es_warning_b16",    # ES_Brake: set during 3 forward-collision warnings, no brake pressure
+  (CAM_BUS, 0x160, 27): "es_warning_b27",    # ES_Brake: set together with bit 16
+  (CAM_BUS, 0x167, 51): "ldw_b51",           # ES_LDW "Left_Depart_Front" in the DBC; rose ~0.4 s before bits 16/27
+  (MAIN_BUS, 0xD3, 20): "brake_type_b20",    # Brake_Type (car side): rose within 20 ms of bits 16/27, before the driver braked
+  (CAM_BUS, 0x161, 22): "es_standstill",     # ES_Distance.Standstill: EyeSight hold, ~1 s after stopping
+  (CAM_BUS, 0x161, 41): "es_standstill_2",   # ES_Distance.Standstill_2: hold with steady Brake_Pressure (~292)
+}
+# Undocumented bits that change constantly and are not events. ES_DashStatus bit 35 sits next to
+# COUNTER (37|3) and steps with it; it is probably part of a wider counter.
+NOISY_BITS = {0x166: {35}}
 PREGLOBAL_DBCS = {
   "SUBARU_OUTBACK_PREGLOBAL_2018": "subaru_outback_2019_generated",
   "SUBARU_OUTBACK_PREGLOBAL": "subaru_outback_2015_generated",
@@ -128,6 +140,9 @@ class RouteDecoder:
     self.events = []
     self.latest_es = {}  # sig name -> value from camera bus
     self.prev_flags = {}
+    self.watch_state = {}
+    self.watch_since = {}
+    self.last_resume_sent = -math.inf
     self.segments = 0
 
   def t(self, mono: int) -> float:
@@ -174,12 +189,40 @@ class RouteDecoder:
     elif which == "can":
       for c in evt.can:
         self.handle_can(t, c.src, c.address, bytes(c.dat))
+    elif which == "sendcan":
+      for c in evt.sendcan:
+        self.handle_sendcan(t, c.src, c.address, bytes(c.dat))
+
+  def watch(self, t, bus, addr, dat):
+    for (wbus, waddr, bit), kind in WATCHED_BITS.items():
+      if (wbus, waddr) != (bus, addr) or len(dat) * 8 <= bit:
+        continue
+      v = int.from_bytes(dat, "little") >> bit & 1
+      prev = self.watch_state.get(kind)
+      if prev is not None and v != prev:
+        if v:
+          self.watch_since[kind] = t
+          self.event(t, kind + "_on", f"raw {dat.hex()}")
+        else:
+          self.event(t, kind + "_off", f"after {t - self.watch_since.get(kind, t):.2f} s")
+      self.watch_state[kind] = v
+
+  def handle_sendcan(self, t, bus, addr, dat):
+    # sunnypilot stop-and-go resume: Throttle_Pedal != 0 in the Throttle copy sent to the camera while stopped
+    # (Throttle_Pedal is also nonzero when it just passes the driver's own gas press through: skip those)
+    if addr == 0x140 and bus == CAM_BUS and dat and dat[0] and abs(float(self.cs.get("vEgo") or 0)) < 0.1 \
+       and not self.cs.get("gasPressed"):
+      if t - self.last_resume_sent > 1.0:
+        hold = self.watch_state.get("es_standstill"), self.watch_state.get("es_standstill_2")
+        self.event(t, "sng_resume_sent", f"Throttle_Pedal raw {dat[0]}, EyeSight Standstill/Standstill_2 = {hold}")
+      self.last_resume_sent = t
 
   def handle_can(self, t, bus, addr, dat):
     key = (bus, addr)
     self.census[key] += 1
     self.t_first[key] = min(self.t_first[key], t)
     self.t_last[key] = max(self.t_last[key], t)
+    self.watch(t, bus, addr, dat)
     if addr not in ES_MSGS or bus not in (CAM_BUS, MAIN_BUS):
       return
     name, chk_byte = ES_MSGS[addr]
@@ -194,7 +237,7 @@ class RouteDecoder:
             tog[b] += 1
         # Undocumented bits changing on the camera's own ES messages: the main lead for the AEB marker
         if bus == CAM_BUS and self.dbc is not None:
-          new_bits = [b for b in self.uncovered.get(addr, ()) if diff >> b & 1]
+          new_bits = [b for b in self.uncovered.get(addr, ()) if diff >> b & 1 and b not in NOISY_BITS.get(addr, ())]
           if new_bits:
             self.event(t, "undocumented_bits", f"{name} bits {new_bits} {prev.hex()} -> {dat.hex()}")
     self.last_dat[key] = dat
@@ -282,7 +325,8 @@ class RouteDecoder:
     if self.dbc is None:
       L += ["**No pre-global DBC matched this fingerprint, so signals were not decoded.**", ""]
 
-    L += ["## EyeSight messages", "", "Bus 2 is the camera's own output; bus 0 is what the car receives.", "",
+    L += ["## EyeSight messages", "", "Bus 2 is the camera's own output. Bus 0 counts only frames received there; frames the panda forwards from the " +
+          "camera are logged as src 128 and are not counted here, so bus 0 counts are low once forwarding starts.", "",
           "| Message | Bus | Frames | Rate (Hz) | Checksum valid | Bits that ever change | Changing bits not in the DBC |",
           "| --- | --- | --- | --- | --- | --- | --- |"]
     for addr, (name, _) in ES_MSGS.items():
@@ -312,8 +356,12 @@ class RouteDecoder:
       kinds[e["kind"]] += 1
     L += ["## Events for review (es_events.csv)", ""]
     L += [f"- {k}: {n}" for k, n in sorted(kinds.items())] or ["- none"]
-    L += ["", "`es_brake_no_cruise` (EyeSight braking with cruise off) and `undocumented_bits` are the leads for " +
-          "finding the pre-collision braking marker.", ""]
+    L += ["", "How to read these:", "",
+          "- `es_warning_b16_on`/`es_warning_b27_on`: EyeSight collision-warning candidate (ES_Brake bits 16 and 27).",
+          "- `es_brake_no_cruise`: EyeSight asked for brake pressure with cruise off. This would be pre-collision braking.",
+          "- `es_standstill_on`/`es_standstill_2_on`: EyeSight is holding the car at a stop.",
+          "- `sng_resume_sent`: sunnypilot sent a resume throttle while stopped; the detail shows whether EyeSight was holding.",
+          "- `undocumented_bits`: other bits outside the DBC changed on the camera bus.", ""]
 
     unknown = sorted({a for (b, a) in self.census if self.dbc is not None and a not in self.dbc.addr_to_msg})
     L += ["## CAN IDs not in the DBC", "", ", ".join(hex(a) for a in unknown) or "none", ""]
