@@ -31,7 +31,7 @@ import csv
 import math
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict, deque
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -65,8 +65,15 @@ ES_BRAKE_WARNING_BITS = (16, 27)
 # The camera frames openpilot longitudinal replaces on the car side. Every bit is compared, not just the ones
 # openpilot means to change, so a safety bit no one has decoded yet still shows up if it is dropped.
 REPLACED_ES = (0x160, 0x161, 0x162)
+# (start bit, size) of each one's 3-bit COUNTER. A car-side frame is paired with the camera frame carrying the same
+# counter: the panda's echo of a forwarded frame is often logged after the camera's next frame has arrived, and
+# openpilot's own frames copy the counter of the camera frame they were built from.
+ES_COUNTER = {0x160: (48, 3), 0x161: (44, 3), 0x162: (48, 3)}
 # Button finder: bits that change within this many seconds of a bookmark, and seldom elsewhere, are listed.
 BOOKMARK_WINDOW_S = 60.0
+# A button or a setting changes on a tiny share of its message's frames (a press is a few frames out of thousands).
+# Bits changing on more than this share of their message's frames near a bookmark are counters or live values.
+BUTTON_MAX_CHANGE_SHARE = 0.02
 # A bit that changes more often than this over the drive is a counter, checksum or live value, not a button.
 BIT_TIMES_CAP = 2000
 # A camera frame older than this is not compared: the camera side stopped logging or the relay was open.
@@ -168,13 +175,13 @@ class RouteDecoder:
     self.watch_since = {}
     self.last_resume_sent = -math.inf
     self.segments = 0
-    self.cam_es_brake = None  # (t, dat) of the camera's latest ES_Brake
     self.bookmarks = []
     self.prev_any = {}  # (bus, addr) -> bytes, every message on buses 0-2
     self.bit_times = defaultdict(list)  # (bus, addr, bit) -> change times, until BIT_TIMES_CAP
     self.bit_noisy = set()
     self.bit_last_value = {}  # (bus, addr, bit) -> value after its last change
-    self.cam_latest = {}  # addr -> (t, dat), camera bus, for REPLACED_ES
+    self.msg_secs = defaultdict(Counter)  # (bus, addr) -> frames per whole second of the drive
+    self.cam_recent = defaultdict(lambda: deque(maxlen=4))  # addr -> recent (t, dat), camera bus, for REPLACED_ES
     self.bit_diffs = defaultdict(lambda: [[0] * 64, [0] * 64, 0])  # addr -> [camera 1 car 0], [camera 0 car 1], frames
     self.pt_counts = defaultdict(int)
     self.pt_open = {}  # kind -> episode dict while it lasts
@@ -220,7 +227,9 @@ class RouteDecoder:
           self.event(t, flag, "carState flag rose")
         self.prev_flags[flag] = v
     elif which in ("userBookmark", "bookmarkButton"):
-      self.bookmarks.append(t)
+      # a press is logged both as userBookmark and as bookmarkButton
+      if not self.bookmarks or t - self.bookmarks[-1] > 2.0:
+        self.bookmarks.append(t)
       self.event(t, "bookmark", "user bookmark pressed")
     elif which == "can":
       for c in evt.can:
@@ -262,13 +271,13 @@ class RouteDecoder:
     if bus < 3:
       self.track_bits(t, bus, addr, dat)
     if addr in REPLACED_ES and bus == CAM_BUS:
-      self.cam_latest[addr] = (t, dat)
-      if addr == 0x160:
-        self.cam_es_brake = (t, dat)
+      self.cam_recent[addr].append((t, dat))
     elif addr in REPLACED_ES and bus == MAIN_TX_SRC:
-      self.compare_bits(t, addr, dat)
+      cam_dat = self.camera_pair(t, addr, dat)
+      if cam_dat is not None:
+        self.compare_bits(addr, cam_dat, dat)
       if addr == 0x160:
-        self.audit_es_brake(t, dat)
+        self.audit_es_brake(t, cam_dat, dat)
     if addr not in ES_MSGS or bus not in (CAM_BUS, MAIN_BUS):
       return
     name, chk_byte = ES_MSGS[addr]
@@ -326,6 +335,7 @@ class RouteDecoder:
 
   def track_bits(self, t, bus, addr, dat):
     key = (bus, addr)
+    self.msg_secs[key][int(t)] += 1
     prev = self.prev_any.get(key)
     self.prev_any[key] = dat
     if prev is None or len(prev) != len(dat):
@@ -353,16 +363,21 @@ class RouteDecoder:
     def near(x):
       return any(abs(x - b) <= BOOKMARK_WINDOW_S for b in self.bookmarks)
 
+    window_secs = {sec for b in self.bookmarks
+                   for sec in range(int(b - BOOKMARK_WINDOW_S), int(b + BOOKMARK_WINDOW_S) + 1)}
     rows = []
     for (bus, addr, bit), times in self.bit_times.items():
       inside = [x for x in times if near(x)]
       outside = len(times) - len(inside)
       if len(inside) < 2 or outside > len(inside):
         continue
+      frames_near = sum(n for sec, n in self.msg_secs[(bus, addr)].items() if sec in window_secs)
+      if not frames_near or len(inside) / frames_near > BUTTON_MAX_CHANGE_SHARE:
+        continue
       msg = self.dbc.addr_to_msg.get(addr) if self.dbc else None
       rows.append({"bus": bus, "address_hex": hex(addr), "message": msg.name if msg else "", "bit": bit,
                    "dbc_signal": self.sig_at(addr, bit) if msg else "not in DBC",
-                   "changes_near_bookmark": len(inside), "changes_elsewhere": outside,
+                   "changes_near_bookmark": len(inside), "changes_elsewhere": outside, "frames_near_bookmark": frames_near,
                    "change_times_s": " ".join(f"{x:.2f}" for x in inside[:40])})
     rows.sort(key=lambda r: (r["changes_elsewhere"] / r["changes_near_bookmark"], -r["changes_near_bookmark"]))
     return rows
@@ -372,8 +387,10 @@ class RouteDecoder:
     if not self.bookmarks:
       return L + ["No bookmarks in this route.", ""]
     L += [f"Bookmarks at {', '.join(f'{b:.1f}' for b in self.bookmarks)} s. Bits that changed at least twice within " +
-          f"{BOOKMARK_WINDOW_S:.0f} s of one, and no more often elsewhere in the drive. A button shows as a bit pulsing once " +
-          "per press; a setting it changes shows as one or more bits stepping on the same presses. Full list in bookmark_bits.csv.", ""]
+          f"{BOOKMARK_WINDOW_S:.0f} s of one, no more often elsewhere in the drive, and on at most " +
+          f"{BUTTON_MAX_CHANGE_SHARE:.0%} of their message's frames there (so counters and live values drop out). A button " +
+          "shows as a bit pulsing once per press; a setting it changes shows as bits stepping on the same presses. " +
+          "Full list in bookmark_bits.csv.", ""]
     if not rows:
       return L + ["None found.", ""]
     L += ["| Bus | Message | Bit | DBC signal | Changes near | Elsewhere | First change times (s) |",
@@ -391,12 +408,27 @@ class RouteDecoder:
     raw = int.from_bytes(dat[:8].ljust(8, b"\0"), "little")
     return raw & 0xFFFF, {b: raw >> b & 1 for b in ES_BRAKE_WARNING_BITS}
 
-  def audit_es_brake(self, t, car_dat):
-    """Compare the ES_Brake the car received with the camera's latest one."""
-    if self.cam_es_brake is None or t - self.cam_es_brake[0] > PASSTHROUGH_MAX_AGE:
+  def camera_pair(self, t, addr, car_dat):
+    """The camera frame a car-side frame came from: the same bytes, else the same counter, else the latest."""
+    recent = [dat for ts, dat in self.cam_recent[addr] if t - ts <= PASSTHROUGH_MAX_AGE]
+    if not recent:
+      return None
+    if car_dat in recent:
+      return car_dat
+    start, size = ES_COUNTER[addr]
+    mask = (1 << size) - 1
+
+    def counter(dat):
+      return int.from_bytes(dat, "little") >> start & mask
+
+    same = [dat for dat in recent if len(dat) == len(car_dat) and counter(dat) == counter(car_dat)]
+    return same[-1] if same else recent[-1]
+
+  def audit_es_brake(self, t, cam_dat, car_dat):
+    """Compare the ES_Brake the car received with the camera frame it came from."""
+    if cam_dat is None:
       self.pt_counts["no_camera_frame"] += 1
       return
-    cam_dat = self.cam_es_brake[1]
     self.pt_counts["compared"] += 1
     if car_dat == cam_dat:
       self.pt_counts["identical"] += 1
@@ -423,11 +455,10 @@ class RouteDecoder:
       elif ep is not None:
         self.close_episode(kind)
 
-  def compare_bits(self, t, addr, car_dat):
-    cam = self.cam_latest.get(addr)
-    if cam is None or t - cam[0] > PASSTHROUGH_MAX_AGE or len(cam[1]) != len(car_dat):
+  def compare_bits(self, addr, cam_dat, car_dat):
+    if len(cam_dat) != len(car_dat):
       return
-    a, b = int.from_bytes(cam[1], "little"), int.from_bytes(car_dat, "little")
+    a, b = int.from_bytes(cam_dat, "little"), int.from_bytes(car_dat, "little")
     d = self.bit_diffs[addr]
     d[2] += 1
     for bit in range(len(car_dat) * 8):
@@ -448,7 +479,8 @@ class RouteDecoder:
     L = ["### Bits that differ between the camera's frame and the car's", "",
          "Every bit of ES_Brake, ES_Distance and ES_Status, frame by frame. On a stock drive this table is empty. On a",
          "longitudinal build, the fields openpilot commands are expected here; any other bit the camera set and the car",
-         "never saw is EyeSight output being dropped, and needs an explanation.", ""]
+         "never saw is EyeSight output being dropped, and needs an explanation. Stock sunnypilot already sends its own",
+         "ES_Distance on pre-global (cruise buttons), copied from a camera frame, so small ES_Distance differences are expected.", ""]
     rows = []
     for addr, (lost, added, n) in sorted(self.bit_diffs.items()):
       chk = ES_MSGS[addr][1]
@@ -525,7 +557,7 @@ class RouteDecoder:
     self.bm_rows = self.bookmark_candidates()
     with open(out / "bookmark_bits.csv", "w", newline="") as f:
       w = csv.DictWriter(f, ["bus", "address_hex", "message", "bit", "dbc_signal", "changes_near_bookmark",
-                             "changes_elsewhere", "change_times_s"])
+                             "changes_elsewhere", "frames_near_bookmark", "change_times_s"])
       w.writeheader()
       w.writerows(self.bm_rows)
 

@@ -81,6 +81,19 @@ def test_stock_forwarding_is_identical(tmp_path):
   assert summary.split("and the car's")[1].split("##")[0].strip().endswith("None.")
 
 
+def test_forwarded_echo_logged_after_the_next_camera_frame(tmp_path):
+  # Real logs: the panda's echo of forwarded frame i lands after the camera's frame i + 1.
+  frames = []
+  for i in range(200):
+    cans = [(dr.CAM_BUS, 0x160, cam_aeb(i))]
+    if i:
+      cans.append((dr.MAIN_TX_SRC, 0x160, cam_aeb(i - 1)))
+    frames.append((i * DT, cans))
+  episodes, summary = run(tmp_path, frames)
+  assert episodes == []
+  assert "byte-identical: 199 (100.00%)" in summary
+
+
 def test_long_build_that_drops_camera_braking(tmp_path):
   def car(i):
     return es_brake(0, False, i)  # openpilot's frame, built from the camera's SET_1 and COUNTER only
@@ -146,3 +159,24 @@ def test_button_finder_picks_the_pressed_bit(tmp_path):
   assert set(bits) == {21, 40, 41}
   assert bits[21]["changes_near_bookmark"] == "12" and bits[21]["changes_elsewhere"] == "0"
   assert bits[21]["message"] == "ES_DashStatus"
+
+
+def test_button_finder_ignores_relay_startup_traffic(tmp_path):
+  # A bookmark 26 s after start-up: for the first 40 s a car message also shows on the camera side (relay not yet
+  # switched), its counter changing every frame, then it is gone. Only the button bit may be listed.
+  frames = []
+  for i in range(3000):
+    t = i * 0.1
+    cans = [(dr.CAM_BUS, 0x166, ((any(p <= t < p + 0.3 for p in (30, 35, 40))) << 21).to_bytes(8, "little"))]
+    if t < 40:
+      cans.append((dr.CAM_BUS, 0x2, (i % 16 << 24).to_bytes(8, "little")))
+    frames.append((t, cans))
+  rlog = tmp_path / "logs" / "00000001--abcdef1234--0" / "rlog"
+  write_rlog(rlog, frames, bookmarks=[26.2, 26.21])
+  sys.argv = ["decode_route.py", str(tmp_path / "logs"), "-o", str(tmp_path / "out")]
+  dr.main()
+  out = tmp_path / "out" / "00000001--abcdef1234"
+  with open(out / "bookmark_bits.csv") as f:
+    rows = list(csv.DictReader(f))
+  assert [(r["address_hex"], r["bit"]) for r in rows] == [("0x166", "21")]
+  assert "Bookmarks at 26.2 s." in (out / "summary.md").read_text()
