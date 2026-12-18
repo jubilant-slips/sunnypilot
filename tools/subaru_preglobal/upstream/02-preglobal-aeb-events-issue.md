@@ -1,6 +1,7 @@
 # Draft issue: four stock pre-collision braking events on a 2019 Outback 2.5
 
-Status: **draft, not posted.** For https://github.com/mpurnell1/subaru-long/issues, the only one of
+Status: **posted 2026-12-18 as https://github.com/mpurnell1/subaru-long/issues/1** (without the `drive` label,
+which only the form or the owner can set). Route IDs go to mpurnell1 by DM. Originally drafted For https://github.com/mpurnell1/subaru-long/issues, the only one of
 mpurnell1's repos that takes issues. Blank issues are off there, so this uses their "Drive" form (label
 `drive`): Car, Route, What happened. The body below is how the form lays out a submitted issue.
 
