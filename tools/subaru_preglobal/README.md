@@ -97,14 +97,18 @@ For each route it writes `summary.md`, `timeseries.csv`, `can_census.csv`, `es_e
   then press a button a few times: the button shows as a bit pulsing per press, and the setting it changes
   as bits stepping on the same presses.
 
+- **es_brake_timeline.py**: `python tools/subaru_preglobal/es_brake_timeline.py <logs dir> <route>` prints a
+  frame-by-frame view around every bookmark and every EyeSight brake request with cruise off: speed,
+  acceleration, the driver's brake pedal and lights, ES_Brake pressure and bits, and what the car side got.
+
 Tests: `python -m pytest tools/subaru_preglobal/test_decode_route.py` (synthetic logs, no car data needed).
 
 ## What helps most
 
 - Normal drives on stock cruise in a mix of conditions: highway following, coast-downs, hills,
   stop-and-go.
-- Bookmark any forward collision warning or pre-collision braking right away. Do not stage one
-  on public roads.
+- Bookmark any forward collision warning or pre-collision braking right away, and note what was ahead.
+  Do not stage one on public roads.
 
 Plan and goals: see [ROADMAP.md](ROADMAP.md). Which safety features a longitudinal build keeps, and how
 each is checked: [SAFETY_FEATURES.md](SAFETY_FEATURES.md).

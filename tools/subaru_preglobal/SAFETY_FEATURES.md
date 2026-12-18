@@ -15,7 +15,7 @@ whenever the toggle is on, engaged or not: in the driveway, in reverse, with cru
 
 | Feature | Made by | How it reaches the car | Seen in our logs? | Under the reference build |
 | --- | --- | --- | --- | --- |
-| Pre-collision braking (AEB) | EyeSight camera | `ES_Brake.Brake_Pressure` with cruise off. The marker bits are not decoded on pre-global | No. Never seen on stock | **Lost.** openpilot's ES_Brake carries only its own pressure, and the global AEB latch is skipped on pre-global |
+| Pre-collision braking (AEB) | EyeSight camera | ES_Brake, staged: pre-charge (pressure 5-20, bit 22), warning (bits 16/27), braking (bit 19, pressure up to 1,111; bits 18/25 at the top on one event). Bit 19 never appears in ACC braking. Details: `findings/aeb-events-2026-12-18.md` | Yes: 4 events on 2026-12-18 (15-38 mph, up to 0.67 g, two full stops) | **Lost.** openpilot's pre-global ES_Brake carries only its own pressure, the stock-AEB latch and the panda's forwarding run on global cars only, and the panda caps openpilot's ES_Brake at 600 (opendbc `subaru-long` `8851b7ef`) |
 | Forward collision warning (FCW) | EyeSight camera | ES_Brake bits 16 and 27 (not in the DBC), ES_LDW bit 51. The brake module answers with Brake_Type bit 20 within 20 ms | Yes: 3 events, route 00000005--58eec1d3e3 | **Partly lost.** The ES_LDW path passes through, so the chime probably still sounds (unconfirmed). Bits 16 and 27 are zeroed, so whatever the brake module does with them (likely brake pre-fill) stops |
 | Pre-collision throttle management | EyeSight camera | Unknown. Possibly an ES_Distance or ES_Status bit | No | **Unknown.** ES_Status is rebuilt from four fields; every other bit is zeroed |
 | Adaptive cruise | EyeSight camera | ES_Distance throttle, ES_Status RPM, ES_Brake pressure | Yes | Replaced by openpilot, by design |
@@ -28,8 +28,8 @@ whenever the toggle is on, engaged or not: in the driveway, in reverse, with cru
 ## How we build confidence, in order
 
 1. **Know each feature's stock signature.** Before judging a build, capture each feature firing on
-   stock sunnypilot (toggle off) and decode it. FCW is done (3 events). AEB, RAB and the distance
-   setting are not.
+   stock sunnypilot (toggle off) and decode it. Done: FCW (3 events), the distance setting, and
+   pre-collision braking (4 natural events on 2026-12-18). RAB and throttle management are not.
 2. **Check the checker.** Run `decode_route.py` on stock drives. The pass-through audit must report
    100% byte-identical ES_Brake, and no bit differences apart from sunnypilot's own `Cruise_Button`. If
    it does not, the tool is wrong, not the car. Done 2026-12-17: 25,408 frames on three stock drives, all
@@ -37,7 +37,7 @@ whenever the toggle is on, engaged or not: in the driveway, in reverse, with cru
 3. **Audit every build drive.** On a longitudinal build, the audit lists each stretch where the car got
    less brake than EyeSight asked for, and every bit EyeSight set that the car never saw. Each line
    must be explained: either openpilot owns that field by design, or it is a safety output being dropped.
-4. **Replay before driving.** Feed recorded stock event frames (FCW, and AEB once we have one) through
+4. **Replay before driving.** Feed recorded stock event frames (FCW, and the four AEB events) through
    the build's message builders offline, and assert the safety bits come out intact. That is a unit test
    in opendbc, with no car involved.
 5. **Controlled tests last.** Only in a closed lot, at walking speed, with a soft target. Stock first,
@@ -52,4 +52,6 @@ whenever the toggle is on, engaged or not: in the driveway, in reverse, with cru
   driving counts toward that.
 - **RAB, if the car has it:** in an empty lot, reverse slowly toward a large cardboard box and let the
   car brake. Bookmark it. This gives RAB's CAN signature, so we can show it still fires with the toggle on.
-- **Any natural FCW:** bookmark it as before. Never stage one on a public road.
+- **Any natural FCW or braking event:** bookmark it as before, and note what was ahead (a real hazard or
+  a false alarm). Never stage one on a public road. Four braking events are now logged, so the closed-lot
+  test is needed only to verify a build, not to learn the signature.

@@ -28,13 +28,13 @@ not by building a separate port. That branch already drives a 2018-19 Outback, w
 
 | Stage | Goal | Done when | Status |
 | --- | --- | --- | --- |
-| 1. Stock signatures | Capture and decode each safety feature on stock, toggle off: FCW, the follow-distance setting, pre-collision throttle management, RAB if fitted, and AEB. See SAFETY_FEATURES.md | Every feature has a logged CAN signature, or is marked not fitted | In progress (FCW and follow distance done) |
-| 2. Align with mpurnell1 | Send the FCW-bit finding and the audit tool. Agree how to contribute: PRs against `mpurnell1/opendbc` `subaru-preglobal-long`, and access to the other 2019 owner's build routes | They have replied and we agree on the route for changes | Not started |
-| 3. Follow distance | Decode the pre-global follow-distance setting and send a PR, so `distanceBars` stops reading 0 | PR merged on their branch | Decoded; PR open: mpurnell1/opendbc#2 |
+| 1. Stock signatures | Capture and decode each safety feature on stock, toggle off: FCW, the follow-distance setting, pre-collision throttle management, RAB if fitted, and AEB. See SAFETY_FEATURES.md | Every feature has a logged CAN signature, or is marked not fitted | In progress (FCW, follow distance and pre-collision braking done; RAB and throttle management left) |
+| 2. Align with mpurnell1 | Send the FCW-bit finding and the audit tool. Agree how to contribute: PRs against `mpurnell1/opendbc` `subaru-preglobal-long`, and access to the other 2019 owner's build routes | They have replied and we agree on the route for changes | In progress: they took the follow-distance fix into `subaru-long` themselves (`894dbe09`), closing PR #2 unmerged |
+| 3. Follow distance | Decode the pre-global follow-distance setting and send a PR, so `distanceBars` stops reading 0 | PR merged on their branch | Done: in `subaru-long` as their `894dbe09` (2026-12-18). Our PR mpurnell1/opendbc#2 was closed unmerged, without comment, after the branch moved |
 | 4. Audit their build offline | Run the pass-through audit on shared build routes. Write down which differences are by design | Every reported difference is explained | Not started |
 | 5. FCW bits through | openpilot's ES_Brake copies ES_Brake bits 16 and 27 from the camera's frame, with a unit test that replays the three recorded FCW events | Test passes on recorded frames, PR merged; the audit on a build drive shows no FCW bits dropped | Not started |
 | 6. Drive their build on the 2.5 | After a written test plan: toggle on but disengaged first (audit only), then engaged. Fit a 2.5 tune from stock cruise data, as they did for the 3.6R (34 min stock, 12 of them cruise) | Audit clean apart from known items; 2.5 tune PR merged | Not started |
-| 7. Pre-global AEB pass-through | Decode the AEB marker (closed lot, soft target). Give their stock-AEB latch a pre-global trigger and a matching safety rule | AEB verified in a closed lot with a soft target, toggle on, both engaged and disengaged | Not started |
+| 7. Pre-global AEB pass-through | Decode the AEB marker. Give their stock-AEB latch a pre-global trigger and a matching safety rule | AEB verified in a closed lot with a soft target, toggle on, both engaged and disengaged | In progress: marker decoded from 4 natural events (bit 19, bits 16/27, pre-charge bit 22). Trigger proposed in `findings/aeb-events-2026-12-18.md` |
 
 Separate from these stages: the parity fix for stock sunnypilot stop-and-go (`test_plans/01`) still
 applies to sunnypilot without longitudinal. mpurnell1's branch fixes parity in its own relay.
@@ -97,6 +97,21 @@ Second drive, 2026-12-16 (route 00000005--58eec1d3e3, 14.5 min), with stop-and-g
   writes ES_Brake must pass bits 16 and 27 through.
 - The decoder now reports all of these as events: `es_warning_b16/b27`, `ldw_b51`, `brake_type_b20`,
   `es_standstill(_2)` and `sng_resume_sent`.
+
+## Fourth pull, 2026-12-18: pre-collision braking
+
+Seven stock routes (`0000000a` to `00000010`, about 54 min), with the automatic braking bookmarked. Full write-up:
+[findings/aeb-events-2026-12-18.md](findings/aeb-events-2026-12-18.md).
+
+- Four EyeSight braking events with cruise off: 15-38 mph, peak 4.0-6.6 m/s², two full stops, 38 to 9 mph once.
+- Staged: pre-charge (pressure 5-20, bit 22), warning (bits 16/27), braking (bit 19, pressure to 1,111). Bit 19
+  never appears in ACC braking on ten stock routes, so it marks pre-collision braking by itself.
+- The driver joined in every time, but EyeSight braked first in three, and alone at the end of the 38 mph one.
+- openpilot's `stockFcw`/`stockAeb` stayed False: pre-global carstate does not set them.
+- mpurnell1 moved the pre-global code into opendbc `subaru-long` (now `8851b7ef`) and deleted
+  `subaru-preglobal-long`. The follow-distance fix is in, as their own commit `894dbe09`. Pre-global AEB is still
+  dropped with the toggle on.
+- New tool: `es_brake_timeline.py`, a frame-by-frame view of every bookmark and cruise-off brake request.
 
 ## Third pull, 2026-12-17
 
