@@ -8,7 +8,6 @@ Before posting:
 - Route field: their form wants a public route ID, or "sent by DM". The routes are only on the Mac so far (pulled
   over the local network), so they need uploading in comma connect first. The dongle ID has been kept out of
   everything public until now.
-- Answer the open question at the end if you can: what was ahead each time.
 
 ---
 
@@ -26,7 +25,9 @@ Drives `0000000d` (event times 1067.6, 1160.5, 1199.8 s) and `0000000f` (56.2 s)
 
 ### What happened
 
-EyeSight braked on its own four times on Dec 18, with cruise off, at 15-38 mph. I bookmarked three of the four.
+EyeSight braked on its own four times on Dec 18, with cruise off, at 15-38 mph. Each time a real car ahead was
+slowing, and EyeSight acted before I did: these are true activations, not false alarms. I bookmarked three of the
+four.
 These look like the first logged pre-global pre-collision stops: comma's four public pre-global CI routes have
 one first stage at pressure 20 and nothing more. Times below are seconds from the start of each drive.
 
@@ -78,8 +79,6 @@ ES_Brake, ES_Distance and ES_Status while it lasts):
 - Close as the global latch does: none set, and the camera asks for no more than openpilot.
 
 The four events could drive a replay test. I can share the raw frames for each, or the routes.
-
-Open question: what was ahead each time. (Fill in before posting.)
 
 The decoder and a frame-by-frame timeline script are on
 [jubilant-slips/sunnypilot `claude/funny-shannon-k90v7a`](https://github.com/jubilant-slips/sunnypilot/tree/claude/funny-shannon-k90v7a/tools/subaru_preglobal),

@@ -9,7 +9,8 @@ of. The public scan (`public-routes-2026-12-17.md`) found one first stage only (
 
 ## Lead findings
 
-1. **Four EyeSight braking events with cruise off, three of them bookmarked.** Speeds were 15 to 38 mph. Peak
+1. **Four EyeSight braking events with cruise off, three of them bookmarked, all true activations.** Each time a
+   real car ahead was slowing, and EyeSight acted before the driver (owner's account). Speeds were 15 to 38 mph. Peak
    deceleration was 4.0 to 6.6 m/s² (0.4 to 0.67 g). Two ended in a full stop, and one took 38 mph down to 9 mph.
 2. **The braking is staged, and each stage has its own ES_Brake bits.**
    - Pre-charge: pressure 5, 10, 15, 20 at 50 ms steps, with bit 22 (+ bit 23). Held 0.15 to 0.95 s.
@@ -122,8 +123,8 @@ counter and checksum.
 
 ## Open questions
 
-1. What was ahead in each event? A real hazard or a false alarm changes what a replay test should assert. Only
-   the driver knows. Event 2 especially: 38 mph to 9 mph.
+1. Answered by the owner: each time a real car ahead was slowing, and EyeSight acted before the driver did. All
+   four are true activations, so a replay test should assert the camera's braking reaches the car in full.
 2. Bits 18 and 25: why on the 38 mph event at 1,021-1,111 and not on event 1 at 1,001-1,007?
 3. Event 3 started its braking stage only after the driver pressed (pressure 0 for one frame, then 68): is that
    Subaru's Pre-Collision Brake Assist rather than autonomous braking?
