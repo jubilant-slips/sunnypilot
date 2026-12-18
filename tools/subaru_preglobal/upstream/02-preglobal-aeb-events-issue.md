@@ -4,10 +4,8 @@ Status: **draft, not posted.** For https://github.com/mpurnell1/subaru-long/issu
 mpurnell1's repos that takes issues. Blank issues are off there, so this uses their "Drive" form (label
 `drive`): Car, Route, What happened. The body below is how the form lays out a submitted issue.
 
-Before posting:
-- Route field: their form wants a public route ID, or "sent by DM". The routes are only on the Mac so far (pulled
-  over the local network), so they need uploading in comma connect first. The dongle ID has been kept out of
-  everything public until now.
+Before posting: both drives are uploaded in full to comma connect (2026-12-18). The owner sends the two route IDs
+to mpurnell1 by DM, so the issue says "sent by DM" and the dongle ID stays out of it.
 
 ---
 
@@ -21,7 +19,8 @@ Before posting:
 
 ### Route
 
-Drives `0000000d` (event times 1067.6, 1160.5, 1199.8 s) and `0000000f` (56.2 s). Route IDs to follow.
+Sent by DM: two drives, all segments uploaded with full logs and video. `0000000d--6a413aa5ef` (events at 1067.6,
+1160.5 and 1199.8 s, in segments 17, 19 and 20) and `0000000f--63aa174dde` (event at 56.2 s, segment 0).
 
 ### What happened
 
