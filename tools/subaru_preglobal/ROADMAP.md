@@ -34,7 +34,7 @@ not by building a separate port. That branch already drives a 2018-19 Outback, w
 | 4. Audit their build offline | Run the pass-through audit on shared build routes. Write down which differences are by design | Every reported difference is explained | Not started |
 | 5. FCW bits through | openpilot's ES_Brake copies ES_Brake bits 16 and 27 from the camera's frame, with a unit test that replays the three recorded FCW events | Test passes on recorded frames, PR merged; the audit on a build drive shows no FCW bits dropped | Not started |
 | 6. Drive their build on the 2.5 | After a written test plan: toggle on but disengaged first (audit only), then engaged. Fit a 2.5 tune from stock cruise data, as they did for the 3.6R (34 min stock, 12 of them cruise) | Audit clean apart from known items; 2.5 tune PR merged | Not started |
-| 7. Pre-global AEB pass-through | Decode the AEB marker. Give their stock-AEB latch a pre-global trigger and a matching safety rule | AEB verified in a closed lot with a soft target, toggle on, both engaged and disengaged | In progress: marker decoded from 4 natural events (bit 19, bits 16/27, pre-charge bit 22). Trigger proposed in `findings/aeb-events-2026-12-18.md` |
+| 7. Pre-global AEB pass-through | Decode the AEB marker. Give their stock-AEB latch a pre-global trigger and a matching safety rule | AEB verified in a closed lot with a soft target, toggle on, both engaged and disengaged | In progress: marker decoded from 4 natural events (bit 19, bits 16/27, pre-charge bit 22). Code and replay test written on top of their `8851b7ef`: branch `preglobal-stock-aeb` on jubilant-slips/opendbc (`06df7108`, 2026-12-19), not yet offered to mpurnell1. Next: drives with the toggle on, then the lot test |
 
 Separate from these stages: the parity fix for stock sunnypilot stop-and-go (`test_plans/01`) still
 applies to sunnypilot without longitudinal. mpurnell1's branch fixes parity in its own relay.
@@ -97,6 +97,29 @@ Second drive, 2026-12-16 (route 00000005--58eec1d3e3, 14.5 min), with stop-and-g
   writes ES_Brake must pass bits 16 and 27 through.
 - The decoder now reports all of these as events: `es_warning_b16/b27`, `ldw_b51`, `brake_type_b20`,
   `es_standstill(_2)` and `sng_resume_sent`.
+
+## Pre-global AEB pass-through, written 2026-12-19
+
+Branch `preglobal-stock-aeb` on jubilant-slips/opendbc, one commit (`06df7108`) on mpurnell1's `subaru-long`
+(`8851b7ef`). Not offered to mpurnell1 yet.
+
+- Panda (`subaru_preglobal.h`): the global stock-AEB latch, with a pre-global trigger. The camera's ES_Brake bit 19,
+  bit 16 or 27, or bit 22 with the car's cruise off, with pressure at least openpilot's, forwards the camera's
+  ES_Distance, ES_Brake and ES_Status and refuses openpilot's. openpilot may not set bits 16, 19 or 27.
+- One difference from global: once the camera asks for no pressure the brake goes back to openpilot, warning bits or
+  not. The replay showed why: bits 16/27 stay on up to 0.8 s after EyeSight lets go, at a crawl behind the stopped
+  car, and the global rule would hold openpilot's brake at 0 for that long.
+- Car: `stockFcw`/`stockAeb` are now set on pre-global, and carcontroller cuts the drive while the latch is open.
+- DBC: bits 16, 19 and 27 named `Pre_Collision_Warning`, `Pre_Collision_Brake`, `Pre_Collision_Warning_2`.
+- Replay test (`opendbc/safety/tests/subaru_preglobal_aeb_events.json`): every camera frame of the four events, and
+  all 388 distinct ACC braking frames (5,204 in all, cruise engaged, up to 620). Disengaged, every frame of every
+  event reaches the brake whole. Engaged and braking 100, the braking stage always gets the camera's pressure and
+  the peak gets through. ACC braking is never forwarded. Raw ES_Brake bytes only: no route IDs, GPS or video.
+- Checks: Subaru safety and car tests 1,485 passed. Ruff is clean. MISRA shows only the four rule 10.8 hits already
+  in `8851b7ef`. The tests fail if the latch is removed (16 failures) or given the global hold rule (10).
+- Not covered: with openpilot engaged, the pre-charge alone (pressure 5-20, no warning) is not forwarded. On event 3
+  that was 0.9 s of 5-20 counts before the warning. Pre-global FCW-only warnings with no pressure still lose bits
+  16/27 (stage 5).
 
 ## Fourth pull, 2026-12-18: pre-collision braking
 

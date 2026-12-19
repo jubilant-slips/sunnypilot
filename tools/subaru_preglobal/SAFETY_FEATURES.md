@@ -15,7 +15,7 @@ whenever the toggle is on, engaged or not: in the driveway, in reverse, with cru
 
 | Feature | Made by | How it reaches the car | Seen in our logs? | Under the reference build |
 | --- | --- | --- | --- | --- |
-| Pre-collision braking (AEB) | EyeSight camera | ES_Brake, staged: pre-charge (pressure 5-20, bit 22), warning (bits 16/27), braking (bit 19, pressure up to 1,111; bits 18/25 at the top on one event). Bit 19 never appears in ACC braking. Details: `findings/aeb-events-2026-12-18.md` | Yes: 4 events on 2026-12-18 (15-38 mph, up to 0.67 g, two full stops) | **Lost.** openpilot's pre-global ES_Brake carries only its own pressure, the stock-AEB latch and the panda's forwarding run on global cars only, and the panda caps openpilot's ES_Brake at 600 (opendbc `subaru-long` `8851b7ef`) |
+| Pre-collision braking (AEB) | EyeSight camera | ES_Brake, staged: pre-charge (pressure 5-20, bit 22), warning (bits 16/27), braking (bit 19, pressure up to 1,111; bits 18/25 at the top on one event). Bit 19 never appears in ACC braking. Details: `findings/aeb-events-2026-12-18.md` | Yes: 4 events on 2026-12-18 (15-38 mph, up to 0.67 g, two full stops) | **Lost** on their branch: openpilot's pre-global ES_Brake carries only its own pressure, the stock-AEB latch and the panda's forwarding run on global cars only, and the panda caps openpilot's ES_Brake at 600 (opendbc `subaru-long` `8851b7ef`). **Fix written, offline only:** jubilant-slips/opendbc `preglobal-stock-aeb` (`06df7108`) forwards the camera's frames for the event; the replay test passes on all four events. Not driven yet |
 | Forward collision warning (FCW) | EyeSight camera | ES_Brake bits 16 and 27 (not in the DBC), ES_LDW bit 51. The brake module answers with Brake_Type bit 20 within 20 ms | Yes: 3 events, route 00000005--58eec1d3e3 | **Partly lost.** The ES_LDW path passes through, so the chime probably still sounds (unconfirmed). Bits 16 and 27 are zeroed, so whatever the brake module does with them (likely brake pre-fill) stops |
 | Pre-collision throttle management | EyeSight camera | Unknown. Possibly an ES_Distance or ES_Status bit | No | **Unknown.** ES_Status is rebuilt from four fields; every other bit is zeroed |
 | Adaptive cruise | EyeSight camera | ES_Distance throttle, ES_Status RPM, ES_Brake pressure | Yes | Replaced by openpilot, by design |
@@ -39,7 +39,8 @@ whenever the toggle is on, engaged or not: in the driveway, in reverse, with cru
    must be explained: either openpilot owns that field by design, or it is a safety output being dropped.
 4. **Replay before driving.** Feed recorded stock event frames (FCW, and the four AEB events) through
    the build's message builders offline, and assert the safety bits come out intact. That is a unit test
-   in opendbc, with no car involved.
+   in opendbc, with no car involved. Done for the four AEB events on 2026-12-19 (`preglobal-stock-aeb`):
+   the panda safety replay passes. FCW-only events are not covered yet.
 5. **Controlled tests last.** Only in a closed lot, at walking speed, with a soft target. Stock first,
    then the build with the toggle on and openpilot disengaged, then engaged.
 
