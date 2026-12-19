@@ -111,6 +111,8 @@ also refuses bits 18 and 25 from openpilot. Replaying our fixture through it (20
 - Engaged and braking 100: it keeps the global hold rule, so after EyeSight lets go the lingering warning bits hold
   the car at 0 for 50 ms, 50 ms, 600 ms and 800 ms on the four events. Ours hands the brake back on the first empty
   frame. That is the one behavioral difference, and the change worth offering them, with the replay fixture.
+- Posted to mpurnell1 on 2026-12-19: https://github.com/mpurnell1/subaru-long/issues/1#issuecomment-7858885645
+  (the hold gap, the one-line fix, the replay test, and an offer of a PR).
 
 - Panda (`subaru_preglobal.h`): the global stock-AEB latch, with a pre-global trigger. The camera's ES_Brake bit 19,
   bit 16 or 27, or bit 22 with the car's cruise off, with pressure at least openpilot's, forwards the camera's
