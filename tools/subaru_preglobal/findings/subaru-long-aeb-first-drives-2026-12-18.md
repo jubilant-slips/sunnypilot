@@ -58,3 +58,6 @@ started an event. The three bookmarks are the park idle (`00000014` 13.8 s) and 
 2. The main-button re-press after a cruise drop may be what turns the drop into an EyeSight fault.
 3. The brakes deliver 60-80% of the requested deceleration, less at a crawl.
 4. Stock EyeSight cruise drives for tuning are still to come.
+
+Posted to mpurnell1 on 2026-12-19 (no route IDs): https://github.com/mpurnell1/subaru-long/issues/1#issuecomment-7859826692
+Full logs to upload and share by DM: `00000016` segments 0-1, `00000018` segments 0-2, `00000019` segments 0-4 (`00000017` optional).
