@@ -34,7 +34,7 @@ not by building a separate port. That branch already drives a 2018-19 Outback, w
 | 4. Audit their build offline | Run the pass-through audit on shared build routes. Write down which differences are by design | Every reported difference is explained | Not started |
 | 5. FCW bits through | openpilot's ES_Brake copies ES_Brake bits 16 and 27 from the camera's frame, with a unit test that replays the three recorded FCW events | Test passes on recorded frames, PR merged; the audit on a build drive shows no FCW bits dropped | Not started |
 | 6. Drive their build on the 2.5 | After a written test plan: toggle on but disengaged first (audit only), then engaged. Fit a 2.5 tune from stock cruise data, as they did for the 3.6R (34 min stock, 12 of them cruise) | Audit clean apart from known items; 2.5 tune PR merged | Not started |
-| 7. Pre-global AEB pass-through | Decode the AEB marker. Give their stock-AEB latch a pre-global trigger and a matching safety rule | AEB verified in a closed lot with a soft target, toggle on, both engaged and disengaged | In progress: marker decoded from 4 natural events (bit 19, bits 16/27, pre-charge bit 22). Code and replay test written on top of their `8851b7ef`: branch `preglobal-stock-aeb` on jubilant-slips/opendbc (`06df7108`, 2026-12-19), not yet offered to mpurnell1. Next: drives with the toggle on, then the lot test |
+| 7. Pre-global AEB pass-through | Decode the AEB marker. Give their stock-AEB latch a pre-global trigger and a matching safety rule | AEB verified in a closed lot with a soft target, toggle on, both engaged and disengaged | In progress: mpurnell1 shipped the pass-through in `subaru-long` `eacb9f8c` (sunnypilot `subaru-long-aeb`). Ours (`preglobal-stock-aeb`, `06df7108`) differs only in handing the brake back on the camera's first empty frame. Next: drive `subaru-long-aeb`, then the lot test |
 
 Separate from these stages: the parity fix for stock sunnypilot stop-and-go (`test_plans/01`) still
 applies to sunnypilot without longitudinal. mpurnell1's branch fixes parity in its own relay.
@@ -102,6 +102,15 @@ Second drive, 2026-12-16 (route 00000005--58eec1d3e3, 14.5 min), with stop-and-g
 
 Branch `preglobal-stock-aeb` on jubilant-slips/opendbc, one commit (`06df7108`) on mpurnell1's `subaru-long`
 (`8851b7ef`). Not offered to mpurnell1 yet.
+
+**mpurnell1 shipped their own the same day:** opendbc `subaru-long` `eacb9f8c`, pinned by sunnypilot
+`subaru-long-aeb` `2bea3222` (opendbc `649215de`). Same trigger, same forwarding, same DBC bits (named `PCB_*`), and it
+also refuses bits 18 and 25 from openpilot. Replaying our fixture through it (2026-12-19):
+- Cruise off (openpilot disengaged): every frame of all four events reaches the car whole, peaks included.
+- ACC braking: none of the 388 distinct frames is forwarded.
+- Engaged and braking 100: it keeps the global hold rule, so after EyeSight lets go the lingering warning bits hold
+  the car at 0 for 50 ms, 50 ms, 600 ms and 800 ms on the four events. Ours hands the brake back on the first empty
+  frame. That is the one behavioral difference, and the change worth offering them, with the replay fixture.
 
 - Panda (`subaru_preglobal.h`): the global stock-AEB latch, with a pre-global trigger. The camera's ES_Brake bit 19,
   bit 16 or 27, or bit 22 with the car's cruise off, with pressure at least openpilot's, forwards the camera's
