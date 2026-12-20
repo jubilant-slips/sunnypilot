@@ -3,8 +3,8 @@
   url = https://github.com/sunnyhaibin/panda.git
 [submodule "opendbc"]
   path = opendbc_repo
-	url = https://github.com/mpurnell1/opendbc.git
-	branch = subaru-long
+	url = https://github.com/jubilant-slips/opendbc.git
+	branch = claude/loving-turing-2pe4xt
 [submodule "msgq"]
   path = msgq_repo
   url = https://github.com/sunnypilot/msgq.git
