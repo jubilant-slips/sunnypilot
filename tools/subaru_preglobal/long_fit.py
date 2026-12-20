@@ -45,11 +45,11 @@ CACHE_VERSION = 2
 FIELDS = ["t", "v", "a", "gas", "brake", "cruise", "standstill", "pitch", "long_active", "req",
           "cam_thr", "cam_rpm", "cam_brk", "op_thr", "op_rpm", "op_brk", "pedal", "op_long"]
 
-# The tune being checked: _OUTBACK_25_LONG (jubilant-slips/opendbc claude/loving-turing-2pe4xt, 1a33957), which is
-# the 2021 Forester's tables with its own THR_DECEL_V and THROTTLE_GAIN_V. Keep in step with values.py.
+# The tune being checked: _OUTBACK_25_LONG (jubilant-slips/opendbc claude/loving-turing-2pe4xt, b8d831d), which is
+# the 2021 Forester's tables with its own THR_DECEL_V, THROTTLE_GAIN_V and THROTTLE_HOLD_V. Keep in step with values.py.
 CURRENT = {
   "THROTTLE_HOLD_BP": [0.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 34.0, 36.0, 38.0],
-  "THROTTLE_HOLD_V": [1818, 1876, 1958, 1980, 2119, 2157, 2267, 2467, 2608, 2636, 2701, 2765, 2883, 2999, 3142, 3203, 3216],
+  "THROTTLE_HOLD_V": [1818, 1876, 1958, 1980, 2030, 2030, 2110, 2180, 2245, 2245, 2310, 2374, 2492, 2608, 2751, 2812, 2825],
   "RPM_HOLD_BP": [0.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 34.0, 36.0, 38.0],
   "RPM_HOLD_V": [600, 1066, 1095, 1116, 1152, 1169, 1193, 1264, 1334, 1456, 1611, 1677, 1788, 1982, 2156, 2326, 2452],
   "THROTTLE_GAIN_BP": [3.0, 5.5, 8.0, 11.0, 15.5, 21.5],
