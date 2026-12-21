@@ -16,11 +16,11 @@ Stop and go back to the previous build if: EyeSight shows a fault, the car surge
 
 | Step | Where | What to do | Pass |
 | --- | --- | --- | --- |
-| 1. Parked | Driveway | Turn on alpha longitudinal, restart, idle 5 minutes in park | No EyeSight fault, no openpilot fault |
-| 2. Not engaged | Quiet road, 10 min | Drive normally with cruise off | No fault. Camera and car `ES_Brake` agree when AEB is active (it should not be) |
-| 3. Low speed | Empty lot | Stop, hold 5 s, 30 s and 60 s, then pull away. Five times each | No cruise drop or fault. Brake is 0 before the throttle goes above 1818 |
-| 4. Maneuvers | Empty flat road | Longitudinal maneuver mode, cruise set to 35 mph or more. openpilot does **not** brake for obstacles in this mode | All maneuvers finish; acceleration stays between -3.5 and +2.0 m/s² |
-| 5. Normal driving | Familiar roads, 30 min or more | Traffic, below 20 mph behind a lead, stops, hills, highway | No fault, no unexplained cancel |
+| 1. Parked | Outside | Idle 5 minutes in park, alpha longitudinal on | No EyeSight or openpilot fault |
+| 2. Steering only | Usual loop, 20 min | Alpha longitudinal on, cruise not set | No fault |
+| 3. Pedals | Quiet road, a few minutes | Set cruise. Brake moving and stopped, press and release the gas, press cancel | Brake and cancel disengage. Gas hands back smoothly |
+| 4. Speed control | Same loop, 20 min | Traffic, stops, holds, pull-aways, highway | No fault, no unexplained cancel, acceleration between -3.5 and +2.0 m/s² |
+| 5. Maneuvers, another day | Empty, flat, straight road of a mile or more | Longitudinal maneuver mode, cruise set to 40 mph. openpilot does **not** brake for obstacles in this mode | All maneuvers finish; acceleration stays between -3.5 and +2.0 m/s² |
 
 Press the bookmark button for anything odd. Upload **all logs** for every route.
 
@@ -29,3 +29,33 @@ Press the bookmark button for anything odd. Upload **all logs** for every route.
 - `ES_Distance.Cruise_Fault` from the camera, and `CruiseControl.Cruise_On` dropping without a button press.
 - Every time cruise drops: what the camera's `ES_Distance.Signal2` was doing for the 2 seconds before it. openpilot hides one of its bits, which is only known to mean "too slow for ACC". It may have other causes, such as poor visibility.
 - Messages refused by the panda (`safetyTxBlocked`) outside of AEB.
+
+## Results, 2026-12-21
+
+Both drives on sunnypilot `a6dcb8ca`, opendbc `cae7a7d8`.
+
+| | `0000002a--437786e9e5` | `0000002b--756be5253b` |
+| --- | --- | --- |
+| Moving | 11 min, steering only | 12 min, openpilot controlling speed for 11, up to 45 mph |
+| EyeSight, cruise or steering faults | None | None |
+| Throttle and brake on together | Not engaged | 0 of 13,535 commands |
+| Refused outside AEB, startup and shutdown | None | Two, one frame each, as the driver pressed the gas |
+| AEB, both on a car ahead | t=485.9 s, cruise off, 15 mph. Braking stage, peak 237. The driver also braked | t=62.4 s, openpilot braking, 10 mph. Warning only, peak 575. The camera took over after one frame, from 164 to 343 |
+
+In the second event openpilot was braking at 2 m/s² for the car ahead. The driver pressed the gas for 0.6 s, which overrides it, and released it before the warning.
+
+Cruise dropped three times without a brake reading in `carState`. `Brake_Type.Brake_Light` rose 30 ms before each one, so the driver had touched the pedal. The camera's `Signal2` changed after cruise dropped, or in the same batch of messages, so it wasn't the cause.
+
+Above 10 mph the car followed the requested acceleration within 0.15 to 0.19 m/s² RMS.
+
+**Fails step 4: pull-aways are too strong below 5 mph.**
+
+| t | Requested | Peak | Pitch |
+| --- | --- | --- | --- |
+| 102.1 s | 1.8 | 2.15 | 0.3° |
+| 137.5 s | 1.1 | 2.0 | 2° |
+| 146.9 s | 0.7 | 1.8 | 1.3° |
+
+The throttle was inside the safety limit each time, so the limit at low speed doesn't keep this car under 2 m/s² either.
+
+Not covered yet: highway speed with openpilot controlling speed, the cancel button, a hold of 60 s, the maneuver report, and AEB's full braking stage starting while engaged.
