@@ -16,6 +16,8 @@ Based on @mpurnell1's work, who wrote the original controller and figured out ho
 
 Assisted-by: Claude
 
+**Replay.** 40 recorded drives of the 2019 Outback (270 minutes, 16 with openpilot longitudinal on) were run through this controller and safety code, using the logged messages and openpilot's logged acceleration requests. Throttle and brake were never on together. Outside of AEB and the relay switching off at the end of a drive, safety refused messages twice, one frame each, as the driver pressed the gas. This doesn't show how the car responds to this controller.
+
 Validation
 * Dongle ID: dbf116cc11bc013d
 * Stock cruise: `00000010--f42715f6be`

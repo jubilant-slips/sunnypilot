@@ -12,9 +12,16 @@ Safety model for openpilot longitudinal on pre-global Subaru, for debug builds o
 
 **Copies to the camera.** The camera faults if the car doesn't respond to its commands, so openpilot sends it copies of `Brake_Type` and `Throttle`. Safety checks that they carry the driver's real pedals. The one exception is a small gas tap below 2 m/s that releases the camera's standstill hold.
 
-**Tests.** Four real AEB events and 388 distinct ACC braking frames from a 2019 Outback are replayed. In every event the car gets the camera's full braking stage, and ACC braking never triggers it. 100% line and branch coverage, no surviving mutants in this file, MISRA clean.
+**Tests.** Six real AEB events and 388 distinct ACC braking frames from a 2019 Outback are replayed. In every event the car gets the camera's full braking stage, and ACC braking never triggers it. 100% line and branch coverage, no surviving mutants in this file, MISRA clean.
 
-**Not covered.** No AEB event has happened on the road while openpilot was engaged; that case is tested by replay only. A forward collision warning without braking isn't passed to the car, openpilot shows its own alert.
+**On the road.** Two of the six events happened on 2026-12-21 with openpilot longitudinal on, on an earlier build with the same pass-through logic (`6cc62396`):
+
+- openpilot not engaged, 20 mph to a near stop: every camera frame from the second on reached the car, up to pressure 1402 (the first asked for 5). Peak deceleration 7.4 m/s².
+- openpilot engaged and braking at 5 mph: the camera's frames reached the car from one frame (50 ms) after its warning. The driver braked and openpilot disengaged at about the same time, before the camera's braking stage.
+
+The panda forwards a message before safety looks at it, so the hand-over always takes one frame.
+
+**Not covered.** The camera's braking stage has not yet started on the road with openpilot still engaged; that case is tested by replay only. A forward collision warning without braking isn't passed to the car, openpilot shows its own alert.
 
 Based on @mpurnell1's work, who found the messages and wrote the original safety code.
 
@@ -22,4 +29,5 @@ Assisted-by: Claude
 
 Validation
 * Dongle ID: dbf116cc11bc013d
+* AEB with longitudinal on: `00000028--4dfd918d4c`, 145 s and 154 s (earlier build, see above)
 * Route: **needs a drive on this exact code**
