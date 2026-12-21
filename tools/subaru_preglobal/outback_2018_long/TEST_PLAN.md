@@ -1,6 +1,6 @@
 # Test plan: 2019 Outback 2.5i, first drives on the pull request branch
 
-Build: this sunnypilot branch, opendbc `subaru-outback-2018-long` at `d86779d6`.
+Build: this sunnypilot branch, opendbc `subaru-outback-2018-long` at `cae7a7d8`.
 Agree on this plan before installing. Any change to opendbc after a drive means repeating steps 2 to 5.
 
 **Never stage a collision warning or AEB event on a public road.** Real ones can be replayed from logs.

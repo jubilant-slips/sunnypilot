@@ -4,7 +4,7 @@ Base: `sunnypilot/opendbc` master. Branch: `subaru-outback-2018-long-safety`. Do
 
 ---
 
-Safety model for openpilot longitudinal on pre-global Subaru, for debug builds only. Nothing sets the longitudinal flag yet, so no car changes behavior. The controller for the 2018-19 Outback 2.5i follows in a second PR.
+The foundation for openpilot longitudinal on pre-global Subarus: the safety model, for debug builds only. Nothing sets the longitudinal flag yet, so no car changes behavior. The controller follows in a second PR, for the 2019 Outback 2.5i only. It was tested on that car; other pre-global cars can be added one at a time with their own data. Global Subarus use other messages and safety code, and are not part of this.
 
 **Limits.** The gas limit depends on speed, as asked for in commaai/opendbc#3689. On the Outback 2.5i's measured tables it allows at most about 1.8 m/s² on a flat road. Brake is limited to 600, RPM to 3600.
 
