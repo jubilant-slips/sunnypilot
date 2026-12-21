@@ -21,6 +21,6 @@ Assisted-by: Claude
 Validation
 * Dongle ID: dbf116cc11bc013d
 * Stock cruise: `00000010--f42715f6be`
-* Normal driving: **needs a drive on this exact code**
-* Stops and pull-aways: **needs a drive on this exact code**
+* Normal driving: `0000002f--fc19b0f459`
+* Stops and pull-aways: `0000002f--fc19b0f459`, held stops until 306 s, 414 s and 582 s
 * Maneuver report: **missing**

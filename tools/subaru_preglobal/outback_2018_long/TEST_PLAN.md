@@ -75,3 +75,25 @@ In simulation on a flat road, asking for 1.0 m/s² now peaks at 1.2 instead of 1
 | 3. Maneuver report, another day | Step 5 above | As above |
 
 Watch for pull-aways that are too slow, above all uphill: on a 15% hill the simulation gets only about 0.3 m/s², down from 0.7. Use the gas whenever traffic needs it. The stop conditions at the top still apply.
+
+### Results, 2026-12-21: `0000002f--fc19b0f459`
+
+sunnypilot `34a93ed4`, opendbc `ac5b47a8`. 15.7 min moving, all with openpilot controlling speed, up to 48 mph.
+
+- No EyeSight, cruise, steering or panda fault, and no AEB or warning.
+- Throttle and brake were never on together. Outside startup and shutdown, safety refused messages four times, one frame each, as the driver pressed the gas.
+- Four stops held by openpilot for 18 to 43 s, and one for 4 s. Cruise only dropped when the driver braked.
+- Acceleration requests were followed within 0.18 to 0.28 m/s² RMS above 10 mph.
+
+**Pull-aways: better.** Strongest acceleration over any half second, from wheel speed:
+
+| Build | Drive | Requested up to | Reached |
+| --- | --- | --- | --- |
+| `cae7a7d8` | `0000002b` | 1.8, 1.1, 0.6 | 2.08, 1.92, 1.36 |
+| `ac5b47a8` | `0000002f` | 1.6, 2.0, 2.0 | 1.76, 1.80, 1.79 |
+
+`carState.aEgo` peaked at 1.82, 1.86 and 2.19 m/s². The 2.19 is over the limit as this plan is written. It lasted under 0.2 s as the wheels started to turn, while the comma's accelerometer read about 1.5, so it comes from how speed is filtered at a standstill.
+
+**Not covered:** the cancel button, highway speed, and five pull-aways on openpilot. There were three, because the driver pressed the gas in the other two. Parked time before the drive was about 3 minutes, not 5.
+
+**Steering, bookmark at 562 s.** From 12 to 3 mph the wheel swung left and right about every 2 s, up to 35° and then 86°, with the torque request going from full left to full right. This is not from these changes: they don't touch steering, and the same swings show in the logs of every earlier build, including sunnypilot staging with stock cruise. The likely cause is the steering controller's high gain at low speed combined with the 0.8 s the torque takes to ramp to full. It belongs in a separate change.
