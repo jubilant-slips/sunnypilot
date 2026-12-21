@@ -6,7 +6,7 @@ Base: `sunnypilot/opendbc` master, after PR 1. Branch: `subaru-outback-2018-long
 
 The first pre-global car with alpha longitudinal: the 2019 Outback 2.5i, keeping EyeSight's AEB. The platform is named `SUBARU_OUTBACK_PREGLOBAL_2018` because opendbc groups 2018 and 2019 together, but only the engine firmware of the car it was tested on gets it. Other 2018-19 firmware, the 3.6R and every other car are unchanged.
 
-- **Tune:** the throttle that holds speed, the throttle gain and the engine braking were measured on a 2019 Outback 2.5i. The CVT RPM and launch step are from a 2021 Forester.
+- **Tune:** the throttle that holds speed, the throttle gain and the engine braking were measured on a 2019 Outback 2.5i. The throttle below 3 m/s was fit to 22 pull-aways from 12 drives of the same car. The CVT RPM, and the throttle step from 3 m/s up, are from a 2021 Forester.
 - **Brake:** only covers what the closed throttle doesn't. The throttle never opens while the brake is on.
 - **Stock AEB:** openpilot closes the throttle and the camera brakes.
 - **Camera:** gets the responses it expects, so it doesn't fault.
@@ -16,7 +16,7 @@ Based on @mpurnell1's work, who wrote the original controller and figured out ho
 
 Assisted-by: Claude
 
-**Replay.** 40 recorded drives of the 2019 Outback (270 minutes, 16 with openpilot longitudinal on) were run through this controller and safety code, using the logged messages and openpilot's logged acceleration requests. Throttle and brake were never on together. Outside of AEB and the relay switching off at the end of a drive, safety refused messages twice, one frame each, as the driver pressed the gas. This doesn't show how the car responds to this controller.
+**Replay.** 40 recorded drives of the 2019 Outback (270 minutes, 16 with openpilot longitudinal on) were run through this controller and safety code, using the logged messages and openpilot's logged acceleration requests. Throttle and brake were never on together. Outside of AEB and the relay switching off at the end of a drive, safety refused messages twice, one frame each, as the driver pressed the gas. This doesn't show how the car responds to this controller. The replay is from before the pull-aways were softened (`cae7a7d8`): **repeat it**.
 
 Validation
 * Dongle ID: dbf116cc11bc013d

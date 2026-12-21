@@ -8,7 +8,7 @@ This branch is the test build for the pull requests. It is sunnypilot master wit
 | 2 | `subaru-outback-2018-long` | Controller and tune for the 2019 Outback 2.5i | [PR_2_control.md](PR_2_control.md) |
 | 3 | `subaru-long-adding-a-car` | Guide for other pre-global owners: what to record and prove | `docs/SUBARU_LONG.md` in that branch |
 
-Each branch is one commit on top of the one before, starting from the opendbc version sunnypilot uses now (`bce48b33`).
+Each branch builds on the one before, to be squashed when opened, starting from the opendbc version sunnypilot uses now (`bce48b33`).
 
 ## Scope
 

@@ -6,7 +6,7 @@ Base: `sunnypilot/opendbc` master. Branch: `subaru-outback-2018-long-safety`. Do
 
 The foundation for openpilot longitudinal on pre-global Subarus: the safety model, for debug builds only. Nothing sets the longitudinal flag yet, so no car changes behavior. The controller follows in a second PR, for the 2019 Outback 2.5i only. It was tested on that car; other pre-global cars can be added one at a time with their own data. Global Subarus use other messages and safety code, and are not part of this.
 
-**Limits.** The gas limit depends on speed, as asked for in commaai/opendbc#3689. On the Outback 2.5i's measured tables it allows at most about 1.8 m/s² on a flat road. Brake is limited to 600, RPM to 3600.
+**Limits.** The gas limit depends on speed, as asked for in commaai/opendbc#3689. On the Outback 2.5i's measured tables it allows at most about 1.9 m/s² on a flat road. Below 3 m/s those come from 22 pull-aways, which differ by about 0.2 m/s². Brake is limited to 600, RPM to 3600.
 
 **Stock AEB.** The camera's messages are blocked while openpilot controls speed. When the camera starts AEB and asks for at least as much brake as openpilot, its messages go through and openpilot's are blocked, until the event is over. openpilot can't set the AEB bits itself, and a brake message that safety refuses can't hold off AEB.
 
