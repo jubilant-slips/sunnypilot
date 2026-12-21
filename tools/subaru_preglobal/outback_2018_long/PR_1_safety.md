@@ -12,7 +12,7 @@ Safety model for openpilot longitudinal on pre-global Subaru, for debug builds o
 
 **Copies to the camera.** The camera faults if the car doesn't respond to its commands, so openpilot sends it copies of `Brake_Type` and `Throttle`. Safety checks that they carry the driver's real pedals. The one exception is a small gas tap below 2 m/s that releases the camera's standstill hold.
 
-**Tests.** Six real AEB events and 388 distinct ACC braking frames from a 2019 Outback are replayed. In every event the car gets the camera's full braking stage, and ACC braking never triggers it. 100% line and branch coverage, no surviving mutants in this file, MISRA clean.
+**Tests.** Six real AEB events, all on a car ahead, and 388 distinct ACC braking frames from a 2019 Outback are replayed. In every event the car gets the camera's full braking stage, and ACC braking never triggers it. 100% line and branch coverage, no surviving mutants in this file, MISRA clean.
 
 **On the road.** Two of the six events happened on 2026-12-21 with openpilot longitudinal on, on an earlier build with the same pass-through logic (`6cc62396`):
 
