@@ -1,6 +1,6 @@
 # Test plan: 2019 Outback 2.5i, first drives on the pull request branch
 
-Build: this sunnypilot branch, opendbc `subaru-outback-2018-long`. First drives: `cae7a7d8`. Next: `ac5b47a8`, not installed until the plan at the end is agreed.
+Build: this sunnypilot branch, opendbc `subaru-outback-2018-long`. First drives: `cae7a7d8`. Next: `ac5b47a8`, with the plan at the end.
 Agree on this plan before installing. Any change to opendbc after a drive means repeating steps 2 to 5.
 
 **Never stage a collision warning or AEB event on a public road.** Real ones can be replayed from logs.
@@ -62,7 +62,7 @@ Not covered yet: highway speed with openpilot controlling speed, the cancel butt
 
 ## Next drive, with softer pull-aways
 
-**Proposed, not agreed yet.** Build: opendbc `ac5b47a8`.
+Agreed 2026-12-21. Build: opendbc `ac5b47a8`.
 
 Two things changed: less throttle below 5.5 m/s (12 mph), and a lower throttle limit. Braking, AEB pass-through and the messages to the camera are the same, so the steering-only drive isn't repeated.
 
