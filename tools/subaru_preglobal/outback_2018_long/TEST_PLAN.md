@@ -266,3 +266,66 @@ Any of the reasons in the sections above.
 - No fault. Throttle and brake never on together, nothing refused except as the driver takes over.
 
 Going back: sunnypilot `7f34e485` with opendbc `f508cdaa`.
+
+## Next drive: collision warnings stay on the car
+
+**Proposed 2026-12-22, not agreed yet.** Do this one before "Next drive, with lower limits", which isn't in this build. Build: sunnypilot `claude/amazing-goldberg-cwsnur`, opendbc `subaru-outback-2018-long-aeb-warning-ack` (`fe697807`), one commit on top of the `f508cdaa` that is on the car now.
+
+### Why
+
+On `00000049--90cedbf733`, build `4c6ccaeb`, EyeSight warned at 3 mph on the way up to the garage, with openpilot not engaged. It braked lightly for 0.4 s and kept warning. Safety handed the messages back to openpilot when the braking ended, so the car stopped seeing the warning and cleared its acknowledgement (`Brake_Type` bit 20). EyeSight faulted 0.52 s later. A fault turns off EyeSight, including AEB, until the car is restarted.
+
+The acknowledgement ended early in all five warnings with openpilot longitudinal on, and in none of the stock ones that could be measured. Only the longest gap faulted. That the gap causes the fault fits the logs but isn't proven.
+
+### What changed
+
+- While EyeSight warns and openpilot isn't braking, EyeSight's messages go to the car, with or without brake pressure.
+- While openpilot brakes harder than EyeSight, it keeps the brake and passes the warning on. This has never come up in a log, so only the unit tests cover it.
+
+### Before you start
+
+- Until this build is on the car, keep alpha longitudinal off.
+- After installing, let it finish building and check that alpha longitudinal is on.
+
+### Steps
+
+| Step | Where | What to do | Pass |
+| --- | --- | --- | --- |
+| 1. Parked | Outside | Idle 5 minutes in park | No EyeSight or openpilot fault |
+| 2. Short drive | Local roads, 15 min | 5 minutes with cruise off, then openpilot controlling speed with a few stops | No fault. Brake and cancel disengage straight away |
+| 3. Warnings, long on | Empty private lot, soft target | Cruise off. Drive at the target at 3 to 5 mph, foot over the brake, and stop before it. 5 or more warnings | Every warning acknowledged to its end, no fault |
+| 4. Warnings, long off | Same target, same day | The same, 2 or 3 warnings | For comparison |
+| 5. Normal driving | Usual roads, about 10 hours | openpilot controlling speed | No fault, every natural warning acknowledged to its end |
+
+For steps 3 and 4:
+
+- The target has to be soft and light, like a foam block or an empty cardboard box, with nothing behind it. Not a garage door, a wall, a car or a person. Nobody stands near it.
+- **You stop the car, not EyeSight.** It may not see the target, and it may not brake.
+- Don't engage openpilot. It may not see the target either.
+- Turn the car off and on again after every two warnings, so an earlier fault can't hide a later result.
+- If EyeSight doesn't warn after three tries, stop. Don't go faster or closer.
+
+Don't stage a warning with openpilot engaged. If one happens on the road, bookmark it once it's safe.
+
+### Stop the test if
+
+EyeSight shows a fault, the car brakes or surges when it shouldn't, braking is late or weak, or cruise main turns itself off. Park, restart the car, turn alpha longitudinal off and upload the logs.
+
+### Check the logs
+
+From the sunnypilot checkout, with the environment for the decoder active:
+
+```sh
+python tools/subaru_preglobal/outback_2018_long/check_drive.py ~/openpilot-logs --from 0000004a
+```
+
+It lists every warning, how long the acknowledgement was missing, every fault, and the hours driven for each build.
+
+### What the result means
+
+- **Steps 3 and 4 pass:** the fix goes into the two pull requests.
+- **A gap, but no fault:** the fix is incomplete. Stop and look at the log.
+- **A fault without a gap:** the explanation above is wrong or not the only one.
+- **Step 5:** four older faults (`00000016`, `00000018`, `00000020`, `00000021`, all on earlier builds) had no warning before them and are still unexplained. Ten hours without a fault would mean fewer than about one in 3 hours, at 95% confidence.
+
+Going back: sunnypilot `claude/nice-tesla-trzb8r` at `4c6ccaeb`, with alpha longitudinal off. That build still has the fault.

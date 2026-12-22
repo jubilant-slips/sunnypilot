@@ -28,5 +28,6 @@ The branch and folder names say 2018 because of the platform's name, `SUBARU_OUT
 - [ ] Worth having: 10 minutes above 55 mph, and openpilot pulling away on a steeper hill
 - [x] A real AEB event with longitudinal on: route `00000028`, 2026-12-21, on an earlier build with the same pass-through logic. Then `0000002a` and `0000002b`
 - [ ] An explanation for the route 18 fault, or enough clean pull-aways to show it is gone. The last four drives on the earlier build (routes 25 to 28) had 16 stops with openpilot engaged and no cruise drop or fault, and the drives on this branch (`0000002b`, `0000002f`) had 8 more
+- [ ] The fix for the EyeSight fault after a collision warning (`00000049`, 2026-12-22) driven and added to both PRs. It is on opendbc `subaru-preglobal-aeb-warning-ack`, on top of PR 2. See the end of [TEST_PLAN.md](TEST_PLAN.md)
 - [ ] What else sets the camera's `Signal2` cancel bit
 - [ ] A second Outback 2.5i, if one can be found. A 2018 would show whether the two years can share a tune
