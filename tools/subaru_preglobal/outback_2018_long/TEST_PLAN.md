@@ -167,3 +167,45 @@ sunnypilot `34a93ed4`, opendbc `ac5b47a8`. All seven maneuvers finished. 20 of 2
 - **Camera braking after cruise turns off:** the driver braked at 31 mph while the camera was braking for its own ACC. Its braking ramped down from 421 over 0.85 s and was passed to the car, and openpilot's messages were refused meanwhile. The same ramp follows cruise turning off in 7 other places in the logs, including the stock drive `00000010`. It isn't AEB, and the stock car gets it too.
 - **Cruise dropping in `00000037--0eb5a1e4d8` at 32.4 s:** the brake light switch came on 30 ms before, so it was a light brake tap. Cruise main turning off in `00000033` and `00000035` was the button.
 - `00000033--10cceffe62` was a first try at the maneuvers. The driver took over during the set-up each time, so no run started. It also had a `controlsMismatch` for 1 s while parked, just after start-up. The same happened at start-up in 2 of the other 55 drives logged, `0000000f` and `00000016`, so it isn't from maneuver mode.
+
+## Next drive, with quicker pull-aways
+
+**Proposed 2026-12-22, not agreed yet.** Build: opendbc `f508cdaa`, one commit on top of the last build. Nothing is installed until this is agreed.
+
+### What changed
+
+Only how the car leaves a standstill. The safety code is the same.
+
+- **The brake releases in 0.15 to 0.2 s instead of 1 s.** Stock EyeSight does it in 0.15 s in 3 of the 4 stock pull-aways logged on this car. The fourth, downhill, took 0.9 s.
+- **openpilot's request no longer grows while the car waits.** The correction that builds up over time is off at a standstill and fully back at 4.5 mph.
+
+A simulation fit to 36 logged pull-aways gives, on a flat road:
+
+| Asked for | Old: moves after, strongest half second | New |
+| --- | --- | --- |
+| 1.0 m/s² | 1.5 s, 1.59 | 0.7 to 1.0 s, 1.25 |
+| 1.5 m/s² | 1.5 s, 1.93 | 0.7 to 1.0 s, 1.70 |
+| 2.0 m/s² | 1.5 s, 1.93 | 0.7 to 1.0 s, 1.93 |
+
+The car did 1.5 s and 1.96 to 2.10 at 1.5 m/s², so the old column is close. How long the brakes take to let go after a quick release isn't known, which is why the new time is a range. In the 32 times openpilot asked to go from a stop, it never changed its mind, so a quicker release shouldn't cause false starts.
+
+### Steps
+
+1. **First stop.** Somewhere quiet and flat, engage openpilot longitudinal, let it stop and pull away once. Foot over the brake: the car will move off sooner than you're used to.
+2. **Uphill.** If there's a gentle hill on the way, let it do one normal stop and pull-away there. Brake if it rolls back.
+3. **Maneuver mode**, as in the section above, all seven. The other maneuvers haven't changed, but one full report on the final code is what the pull request needs.
+4. **Highway**, 10 minutes on openpilot longitudinal, with maneuver mode off.
+5. **Upload all logs.**
+
+### Stop the test if
+
+The car rolls back more than a few inches, moves off when it shouldn't, jerks as it leaves, or any of the reasons in the section above.
+
+### Pass
+
+- Start from stop: moving within 1.1 s, and the strongest half second under 2.0 m/s².
+- No rollback, no false start, no fault, and cruise main stays on.
+- Throttle and brake never on together, nothing refused except as the driver takes over.
+- Highway: no fault, no unexplained cancel.
+
+Going back: sunnypilot `34a93ed4` with opendbc `ac5b47a8`.

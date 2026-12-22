@@ -1,6 +1,6 @@
 # Pre-global Subaru longitudinal, starting with the 2019 Outback 2.5i: pull request package
 
-This branch is the test build for the pull requests. It is sunnypilot master with opendbc pointed at the branch below. PR 1 is open as a draft: [sunnypilot/opendbc#623](https://github.com/sunnypilot/opendbc/pull/623). PR 2 is ready to open, the guide isn't yet.
+This branch is the test build for the pull requests. It is sunnypilot master with opendbc pointed at the branch below. PR 1 is open as a draft: [sunnypilot/opendbc#623](https://github.com/sunnypilot/opendbc/pull/623). PR 2 is open too: [sunnypilot/opendbc#624](https://github.com/sunnypilot/opendbc/pull/624). The guide isn't ready yet.
 
 | Order | opendbc branch | What it is | Draft |
 | --- | --- | --- | --- |
@@ -8,7 +8,7 @@ This branch is the test build for the pull requests. It is sunnypilot master wit
 | 2 | `subaru-preglobal-long-control` | Controller and tune for the 2019 Outback 2.5i | [PR_2_control.md](PR_2_control.md) |
 | 3 | `subaru-long-adding-a-car` | Guide for other pre-global owners: what to record and prove | `docs/SUBARU_LONG.md` in that branch |
 
-PR 1 is one commit on current sunnypilot/opendbc master (`4cae2ae0`) and PR 2 is one commit on top of it. Together they make the same change as `subaru-outback-2018-long`, which the car's build uses. The guide still needs the same clean-up.
+PR 1 is one commit on current sunnypilot/opendbc master (`4cae2ae0`) and PR 2 is on top of it, with a commit from Matt Purnell that renames the controller so global cars can share it. Together they do the same as `subaru-outback-2018-long` at `ac5b47a8`, which the car's build uses. That branch now also has the pull-away fix, `f508cdaa`, which isn't on the car or in PR 2 yet. The guide still needs the same clean-up.
 
 ## Scope
 
