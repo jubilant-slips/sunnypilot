@@ -12,9 +12,14 @@ The foundation for openpilot longitudinal on pre-global Subarus: the safety mode
 
 **Copies to the camera.** The camera faults if the car doesn't respond to its commands, so openpilot sends it copies of `Brake_Type` and `Throttle`. Safety checks that they carry the driver's real pedals. The one exception is a small gas tap below 2 m/s that releases the camera's standstill hold.
 
-**Tests.** Six real AEB events, all on a car ahead, and 388 distinct ACC braking frames from a 2019 Outback are replayed. In every event the car gets the camera's full braking stage, and ACC braking never triggers it. 100% line and branch coverage, no surviving mutants in this file, MISRA clean.
+**Tests.** Six real AEB events, all on a car ahead (two of them are the earlier build's, below), and 388 distinct ACC braking frames from a 2019 Outback are replayed. In every event the car gets the camera's full braking stage, and ACC braking never triggers it. 100% line and branch coverage, no surviving mutants in this file, MISRA clean.
 
-**On the road.** Two of the six events happened on 2026-12-21 with openpilot longitudinal on, on an earlier build with the same pass-through logic (`6cc62396`):
+**On the road.** Four AEB events with openpilot longitudinal on, all on 2026-12-21 and all on a car ahead. Two were on this pass-through code:
+
+- openpilot engaged and braking at 2 to 3 m/s² for the car ahead, 10 mph. The camera's warning started with 287 of brake against openpilot's 164. From one frame later the car got the camera's brake, up to 575. The driver had pressed the gas for 0.6 s just before, which overrides openpilot. The driver then braked, which disengaged openpilot. The camera never reached its braking stage.
+- openpilot not engaged, 15 mph to a stop. The camera's braking stage, up to 237, reached the car. The driver also braked.
+
+Two were on an earlier build with the same logic (`6cc62396`):
 
 - openpilot not engaged, 20 mph to a near stop: every camera frame from the second on reached the car, up to pressure 1402 (the first asked for 5). Peak deceleration 7.4 m/s².
 - openpilot engaged and braking at 5 mph: the camera's frames reached the car from one frame (50 ms) after its warning. The driver braked and openpilot disengaged at about the same time, before the camera's braking stage.
@@ -29,5 +34,8 @@ Assisted-by: Claude
 
 Validation
 * Dongle ID: dbf116cc11bc013d
-* AEB with longitudinal on: `00000028--4dfd918d4c`, 145 s and 154 s (earlier build, see above)
-* Route: **needs a drive on this exact code**
+* AEB while openpilot is braking: `0000002b--756be5253b`, 62 s
+* AEB with openpilot not engaged: `0000002a--437786e9e5`, 486 s
+* Those two are from before the throttle limit was lowered. The pass-through code hasn't changed since
+* AEB on the earlier build: `00000028--4dfd918d4c`, 145 s and 154 s
+* This exact code, 17 minutes of openpilot controlling speed without a fault or AEB: `0000002f--fc19b0f459`

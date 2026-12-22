@@ -16,7 +16,11 @@ Based on @mpurnell1's work, who wrote the original controller and figured out ho
 
 Assisted-by: Claude
 
-**Replay.** 40 recorded drives of the 2019 Outback (270 minutes, 16 with openpilot longitudinal on) were run through this controller and safety code, using the logged messages and openpilot's logged acceleration requests. Throttle and brake were never on together. Outside of AEB and the relay switching off at the end of a drive, safety refused messages twice, one frame each, as the driver pressed the gas. This doesn't show how the car responds to this controller. The replay is from before the pull-aways were softened (`cae7a7d8`): **repeat it**.
+**Replay.** 48 recordings of the 2019 Outback (324 minutes, 177 with openpilot longitudinal on) were run through this controller and safety code, using the logged messages and openpilot's logged acceleration requests. Throttle and brake were never on together. Outside of AEB and the relay switching off at the end of a drive, safety refused messages three times, one frame each, as the driver pressed the gas. This doesn't show how the car responds to this controller.
+
+**On the road.** 17 minutes of openpilot controlling speed, up to 48 mph, without a fault. It held four stops for 18 to 43 s. In three pull-aways it asked for up to 1.6, 2.0 and 2.0 m/s², and the car's strongest half second was 1.76, 1.80 and 1.79 m/s². `aEgo` read 2.19 for under 0.2 s as the wheels started to turn in the last one, while the comma's accelerometer read about 1.5. Above 10 mph the car followed requests within 0.18 to 0.28 m/s² RMS.
+
+**Not covered.** Highway speed, and the cancel button.
 
 Validation
 * Dongle ID: dbf116cc11bc013d
