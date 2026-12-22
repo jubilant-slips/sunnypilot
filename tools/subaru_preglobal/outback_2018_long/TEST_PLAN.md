@@ -170,7 +170,7 @@ sunnypilot `34a93ed4`, opendbc `ac5b47a8`. All seven maneuvers finished. 20 of 2
 
 ## Next drive, with quicker pull-aways
 
-**Proposed 2026-12-22, not agreed yet.** Build: opendbc `f508cdaa`, one commit on top of the last build. Nothing is installed until this is agreed.
+**Agreed 2026-12-22.** Build: opendbc `f508cdaa`, one commit on top of the last build.
 
 ### What changed
 
