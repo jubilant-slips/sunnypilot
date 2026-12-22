@@ -75,7 +75,8 @@ class Warning_:
 
 def check(args):
   route, paths = args
-  long = long_active = fault = False
+  long = long_active = False
+  fault = None
   commit = ""
   t0 = t_state = None
   moving = engaged = v = 0.
@@ -109,7 +110,7 @@ def check(args):
             dat = int.from_bytes(bytes(c.dat), "little")
             warns, new_fault = bool(dat & WARNING_BITS), bool(dat >> 21 & 1)
             if new_fault and not fault:
-              faults.append((t - t0, v))
+              faults.append((t - t0, v, fault is None))
             if warns and warning is None:
               warning = Warning_(t, v)
             elif not warns and warning is not None:
@@ -131,7 +132,8 @@ def check(args):
     notes = [n for n, on in (("FAULT", w.fault), ("openpilot braking harder", w.openpilot_braking), ("log ends during it", w.cut_off)) if on]
     lines.append(f"  {'ok  ' if w.ok else 'FAIL'} warning at {w.start - t0:.1f} s, {w.v * 2.237:.0f} mph, {w.end - w.start:.2f} s long, peak brake {w.peak}: "
                  + f"acknowledged after {first}, longest gap {max(w.gaps, default=0):.2f} s" + (f" ({', '.join(notes)})" if notes else ""))
-  lines += [f"  FAIL EyeSight fault at {ft:.1f} s, {fv * 2.237:.0f} mph" for ft, fv in faults]
+  for ft, fv, at_start in faults:
+    lines.append("  FAIL EyeSight was already faulted when the log starts" if at_start else f"  FAIL EyeSight fault at {ft:.1f} s, {fv * 2.237:.0f} mph")
   return route, commit, long, moving, engaged, len(warnings), sum(not w.ok for w in warnings), len(faults), lines
 
 

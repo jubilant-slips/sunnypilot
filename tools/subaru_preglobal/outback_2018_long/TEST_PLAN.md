@@ -275,7 +275,7 @@ Going back: sunnypilot `7f34e485` with opendbc `f508cdaa`.
 
 On `00000049--90cedbf733`, build `4c6ccaeb`, EyeSight warned at 3 mph on the way up to the garage, with openpilot not engaged. It braked lightly for 0.4 s and kept warning. Safety handed the messages back to openpilot when the braking ended, so the car stopped seeing the warning and cleared its acknowledgement (`Brake_Type` bit 20). EyeSight faulted 0.52 s later. A fault turns off EyeSight, including AEB, until the car is restarted.
 
-The acknowledgement ended early in all five warnings with openpilot longitudinal on, and in none of the stock ones that could be measured. Only the longest gap faulted. That the gap causes the fault fits the logs but isn't proven.
+The acknowledgement ended early in all five warnings with openpilot longitudinal on, and in none of the seven stock ones. Only the longest gap faulted. That the gap causes the fault fits the logs but isn't proven.
 
 ### What changed
 
@@ -286,6 +286,7 @@ The acknowledgement ended early in all five warnings with openpilot longitudinal
 
 - Until this build is on the car, keep alpha longitudinal off.
 - After installing, let it finish building and check that alpha longitudinal is on.
+- Only restart or unplug the comma while parked, see `0000000c` below.
 
 ### Steps
 
@@ -326,6 +327,7 @@ It lists every warning, how long the acknowledgement was missing, every fault, a
 - **Steps 3 and 4 pass:** the fix goes into the two pull requests.
 - **A gap, but no fault:** the fix is incomplete. Stop and look at the log.
 - **A fault without a gap:** the explanation above is wrong or not the only one.
+- **With openpilot longitudinal off:** one fault, already there at the start of `0000000c`. The comma's log before it, `0000000b`, cuts off at 27 mph, and `0000000c` starts right after the comma booted. So EyeSight faulted around a comma reboot while driving. Neither log shows a warning.
 - **Step 5:** four older faults (`00000016`, `00000018`, `00000020`, `00000021`, all on earlier builds) had no warning before them and are still unexplained. Ten hours without a fault would mean fewer than about one in 3 hours, at 95% confidence.
 
 Going back: sunnypilot `claude/nice-tesla-trzb8r` at `4c6ccaeb`, with alpha longitudinal off. That build still has the fault.
