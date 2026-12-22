@@ -1,6 +1,6 @@
 # Pre-global Subaru longitudinal, starting with the 2019 Outback 2.5i: pull request package
 
-This branch is the test build for the pull requests. It is sunnypilot master with opendbc pointed at the branch below. Nothing has been opened yet.
+This branch is the test build for the pull requests. It is sunnypilot master with opendbc pointed at the branch below. PR 1 is open as a draft: [sunnypilot/opendbc#623](https://github.com/sunnypilot/opendbc/pull/623). The others haven't been opened.
 
 | Order | opendbc branch | What it is | Draft |
 | --- | --- | --- | --- |
