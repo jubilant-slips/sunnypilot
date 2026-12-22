@@ -1,14 +1,14 @@
 # Pre-global Subaru longitudinal, starting with the 2019 Outback 2.5i: pull request package
 
-This branch is the test build for the pull requests. It is sunnypilot master with opendbc pointed at the branch below. PR 1 is open as a draft: [sunnypilot/opendbc#623](https://github.com/sunnypilot/opendbc/pull/623). The others haven't been opened.
+This branch is the test build for the pull requests. It is sunnypilot master with opendbc pointed at the branch below. PR 1 is open as a draft: [sunnypilot/opendbc#623](https://github.com/sunnypilot/opendbc/pull/623). PR 2 is ready to open, the guide isn't yet.
 
 | Order | opendbc branch | What it is | Draft |
 | --- | --- | --- | --- |
 | 1 | `subaru-preglobal-long-safety` | Safety code and tests. No car changes behavior | [PR_1_safety.md](PR_1_safety.md) |
-| 2 | `subaru-outback-2018-long` | Controller and tune for the 2019 Outback 2.5i | [PR_2_control.md](PR_2_control.md) |
+| 2 | `subaru-preglobal-long-control` | Controller and tune for the 2019 Outback 2.5i | [PR_2_control.md](PR_2_control.md) |
 | 3 | `subaru-long-adding-a-car` | Guide for other pre-global owners: what to record and prove | `docs/SUBARU_LONG.md` in that branch |
 
-PR 1's branch is one commit on current sunnypilot/opendbc master (`4cae2ae0`). Its content is the same as `subaru-outback-2018-long-safety`, which the car's build uses. The other two still need the same clean-up before they are opened.
+PR 1 is one commit on current sunnypilot/opendbc master (`4cae2ae0`) and PR 2 is one commit on top of it. Together they make the same change as `subaru-outback-2018-long`, which the car's build uses. The guide still needs the same clean-up.
 
 ## Scope
 
