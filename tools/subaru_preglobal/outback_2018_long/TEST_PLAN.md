@@ -72,7 +72,7 @@ In simulation on a flat road, asking for 1.0 m/s² now peaks at 1.2 instead of 1
 | --- | --- | --- |
 | 1. Parked, 5 min | Alpha longitudinal on | No fault |
 | 2. Usual loop with speed control, 20 min | At least 5 natural stops and pull-aways without touching the gas, one uphill if there is one. Press cancel once while moving. Some highway | No fault. Every pull-away peaks under 2.0 m/s² |
-| 3. Maneuver report, another day | Step 5 above | As above |
+| 3. Maneuver report, another day | See the plan at the end | See the plan at the end |
 
 Watch for pull-aways that are too slow, above all uphill: on a 15% hill the simulation gets only about 0.3 m/s², down from 0.7. Use the gas whenever traffic needs it. The stop conditions at the top still apply.
 
@@ -97,3 +97,55 @@ sunnypilot `34a93ed4`, opendbc `ac5b47a8`. 15.7 min moving, all with openpilot c
 **Not covered:** the cancel button, highway speed, and five pull-aways on openpilot. There were three, because the driver pressed the gas in the other two. Parked time before the drive was about 3 minutes, not 5.
 
 **Steering, bookmark at 562 s.** From 12 to 3 mph the wheel swung left and right about every 2 s, up to 35° and then 86°, with the torque request going from full left to full right. This is not from these changes: they don't touch steering, and the same swings show in the logs of every earlier build, including sunnypilot staging with stock cruise. The likely cause is the steering controller's high gain at low speed combined with the 0.8 s the torque takes to ramp to full. It belongs in a separate change.
+
+## Maneuver report, highway and cancel button
+
+**Proposed 2026-12-22, not agreed yet.** Build: the one on the car, opendbc `ac5b47a8`. Nothing to install. It replaces step 5 above. About 45 minutes, plus getting there.
+
+This is openpilot's own test, `openpilot/tools/longitudinal_maneuvers`. It commands seven maneuvers, three runs each, and makes the report comma asks for with longitudinal changes.
+
+**openpilot doesn't look at the road for speed in this mode.** It won't brake for cars, people, curves or stop signs, and the set speed doesn't limit it. EyeSight's AEB still works, but don't count on it. The driver's brake is what stops the car.
+
+### Where and when
+
+- An empty, straight, flat road or a large empty lot, with no cars or people. The car stops in the lane and brakes hard, so not a road where anyone could come up behind.
+- One clear mile does it in one go. With less, use at least a third of a mile and turn around between maneuvers.
+- Dry, daylight, no ice. Nothing loose in the car.
+
+### Steps
+
+1. **Turn it on.** Parked with the car off: Settings > Developer > Longitudinal Maneuver Mode. Start the car. The screen must say "Longitudinal Maneuver Mode".
+2. **Start.** Check the road ahead and behind. Drive at 25 to 30 mph and press SET. Hands on the wheel, foot over the brake.
+3. **Let it run**, about 5 minutes. Before each run it holds a steady speed for 3 seconds, or stands still.
+
+| Maneuver, 3 runs each | What it feels like | Top speed |
+| --- | --- | --- |
+| Come to a stop | Gentle stop from 11 mph | 11 mph once set up |
+| Start from a stop | Firm pull-away for 6 s | About 20 mph |
+| Creep | Speeds up and slows down 3 times | About 7 mph |
+| Brake 1 m/s² from 20 mph | Gentle braking | 20 mph |
+| **Brake 3.5 m/s² from 20 mph** | **Hard braking, close to a stop** | 20 mph |
+| Gas 1 m/s² from 20 mph | Gentle acceleration | About 26 mph |
+| **Gas 2 m/s² from 20 mph** | **Strong acceleration for 3 s** | About 32 mph |
+
+4. **To pause**, press cancel while the screen says "Setting up", turn around, get back to 25 mph and press SET. Braking or cancelling during a run spoils that run, and the test moves on. That's fine: two good runs of each are enough. After a spoiled run, wait 20 seconds before pressing SET again. The run keeps counting down while openpilot is off, and pressing SET early would pick it up in the middle.
+5. **Finish.** At "Maneuvers Finished" the car keeps rolling at its speed and won't slow down. Press cancel, which also covers the cancel button check, then brake and park.
+6. **Turn the car off** and wait until the comma shows its home screen. This is what ends the mode. Check in Settings that it is off.
+7. **Drive home normally**, with 10 minutes of highway on openpilot longitudinal if there is one on the way.
+8. **Upload all logs** for both routes.
+
+### Stop the test if
+
+Brake, park and turn the car off if EyeSight or openpilot shows a fault, the car surges, braking is late or weak, cruise main turns itself off, or anyone appears on the road.
+
+The wheel may swing from side to side below about 12 mph, as at the bookmark on `0000002f`. Hold it straight. If it's more than you can easily hold, stop.
+
+### Pass
+
+- At least two valid runs of every maneuver.
+- The strongest half second, from wheel speed, stays between -3.5 and +2.0 m/s². The steps above used the peak of `aEgo`, which reads too high for a moment as the wheels start to turn. This is worked out from the logs, as for `0000002f`.
+- No fault. Throttle and brake are never on together, and nothing is refused by the panda except as the driver takes over.
+- Cancel drops cruise straight away.
+- Highway: no fault, no unexplained cancel.
+
+A result outside the limits goes in the pull request too, with the fix.
