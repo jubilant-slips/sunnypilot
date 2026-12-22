@@ -227,3 +227,42 @@ sunnypilot `7f34e485`, opendbc `f508cdaa`. The separate flat stop was dropped, b
 - **Hard braking** was -3.61 to -3.67 m/s² over the strongest half second in all three runs, slightly over -3.5, on a slight uphill. openpilot asked for exactly -3.5.
 - **Highest acceleration:** 2.05 m/s² over half a second at 344 s, pulling away with 2.0 requested.
 - **Cruise drops without a button:** all came with a light brake tap, seen as the brake light switch or, at 47 mph, a brief pedal reading.
+
+## Next drive, with lower limits
+
+**Proposed 2026-12-22, not agreed yet.** Build: opendbc `subaru-outback-2018-long`, one commit on top of `f508cdaa`. About 25 minutes, plus getting there.
+
+### What changed
+
+The two maximums, in the safety code and the controller. How much gas or brake each request gets below them is the same.
+
+| Maximum | Was | Now | Expected at the maximum, strongest half second |
+| --- | --- | --- | --- |
+| Brake | 600 | 540 | About -2.9 to -3.5 m/s², was -3.25 to -3.84 |
+| Gas at 2 m/s and below, rising to the old limit at 5 m/s | 2550 | 2500 | About 1.9 to 2.0 m/s², was up to 2.05 |
+
+comma wants acceleration between -3.5 and +2.0 m/s² at all times. The -3.84 was one stop from 41 mph on `00000026`, an earlier build with the same brake maximum. The six from 20 mph in maneuver mode gave -3.25 to -3.67. The expected numbers scale those by the change, so they are estimates.
+
+In 150,252 logged commands with openpilot in control, 316 were above the new brake maximum: 283 in maneuver mode and 33 in the stop from 41 mph.
+
+**The hardest stop openpilot can ask for is up to about 10% weaker.** Brake as you normally would if it isn't slowing enough. EyeSight's AEB doesn't use these limits.
+
+### Steps
+
+1. **Maneuver mode**, all seven, on the same empty road and by the same rules as in "Maneuver report, highway and cancel button". Turn the car off afterwards and check the mode is off.
+2. **Normal drive**, 10 minutes with openpilot longitudinal, including a few stops.
+3. **Optional, only if they're on the way:** 10 minutes above 55 mph, and one stop on a steeper hill where openpilot pulls away by itself. Brake if it rolls back.
+4. **Upload all logs.**
+
+### Stop the test if
+
+Any of the reasons in the sections above.
+
+### Pass
+
+- At least two valid runs of every maneuver.
+- The strongest half second stays between -3.5 and +2.0 m/s². If a run is over, the slope is worked out before deciding.
+- The hard brake still reaches at least -2.9 m/s².
+- No fault. Throttle and brake never on together, nothing refused except as the driver takes over.
+
+Going back: sunnypilot `7f34e485` with opendbc `f508cdaa`.
