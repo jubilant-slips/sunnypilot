@@ -12,7 +12,7 @@ The first pre-global car with alpha longitudinal: the 2019 Outback 2.5i, keeping
 - **Camera:** gets the responses it expects, so it doesn't fault.
 - **Other pre-global cars and engines:** add an entry to `LONG_TUNE` with their own data. A car can have one for each engine. The tests check every entry, including that it stays under 2 m/s² at the safety limit.
 
-Based on @mpurnell1's work, who wrote the original controller and figured out how to keep the camera from faulting.
+Based on @mpurnell1's work, who wrote the original controller and figured out how to keep the camera from faulting, building on @nathanakalish's longitudinal work for global Subarus.
 
 Assisted-by: Claude
 
