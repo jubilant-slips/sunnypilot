@@ -1,12 +1,12 @@
 # Draft: Subaru pre-global: longitudinal safety with stock AEB pass-through
 
-Base: `sunnypilot/opendbc` master. Branch: `subaru-preglobal-long-safety` (one commit, `56a9f036`). Add the dongle ID and routes at the end once they're public.
+Base: `sunnypilot/opendbc` master. Branch: `subaru-preglobal-long-safety` (one commit, `56a9f036`). Open as [sunnypilot/opendbc#623](https://github.com/sunnypilot/opendbc/pull/623). This is the current description, to paste over the one there once the routes are public.
 
 ---
 
 The foundation for openpilot longitudinal on pre-global Subarus: the safety model, for debug builds only. Nothing sets the longitudinal flag yet, so no car changes behavior. The controller follows in a second PR, for the 2019 Outback 2.5i only, the car this was tested on. Other pre-global cars can be added one at a time with their own data. Global Subarus use other messages and safety code and are not part of this.
 
-**Limits.** The gas limit depends on speed, as asked for in commaai/opendbc#3689. On the Outback 2.5i's measured tables it allows at most about 1.9 m/s² on a flat road. Below 3 m/s those come from 22 pull-aways, which differ by about 0.2 m/s². Brake is limited to 600, RPM to 3600.
+**Limits.** The gas limit depends on speed, as asked for in commaai/opendbc#3689. On the Outback 2.5i's measured tables it allows at most about 1.9 m/s² on a flat road. Below 3 m/s those come from 22 pull-aways, which differ by about 0.2 m/s²: at the limit, the car's strongest half second has been up to 2.1 m/s², as the wheels start to turn. Brake is limited to 600, RPM to 3600.
 
 **Stock AEB.** The camera's messages are blocked while openpilot controls speed. When the camera starts AEB and asks for at least as much brake as openpilot, its messages go through and openpilot's are blocked, until the event is over. openpilot can't set the AEB bits itself, and a brake message that safety refuses can't hold off AEB.
 
@@ -33,8 +33,10 @@ Based on @mpurnell1's `subaru-long` branch, who found the messages and wrote the
 Assisted-by: Claude
 
 Validation
-* Dongle ID: to be added
-* Route: to be added, before this is ready for review
+* Dongle ID: dbf116cc11bc013d
+* Route, AEB while openpilot is braking: 0000002b--756be5253b
+* Route, AEB with openpilot not engaged: 0000002a--437786e9e5
+* Route, this exact safety code: 0000003b--3a16934a7b
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

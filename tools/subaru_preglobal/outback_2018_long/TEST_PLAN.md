@@ -170,7 +170,7 @@ sunnypilot `34a93ed4`, opendbc `ac5b47a8`. All seven maneuvers finished. 20 of 2
 
 ## Next drive, with quicker pull-aways
 
-**Agreed 2026-12-22.** Build: opendbc `f508cdaa`, one commit on top of the last build.
+**Agreed 2026-12-22**, driven the same evening; results below. Build: opendbc `f508cdaa`, one commit on top of the last build.
 
 ### What changed
 
@@ -209,3 +209,21 @@ The car rolls back more than a few inches, moves off when it shouldn't, jerks as
 - Highway: no fault, no unexplained cancel.
 
 Going back: sunnypilot `34a93ed4` with opendbc `ac5b47a8`.
+
+### Results, 2026-12-21 evening: `0000003a--e6d43fe20c`, `0000003b--3a16934a7b` and `0000003c--7c32aa73f3`
+
+sunnypilot `7f34e485`, opendbc `f508cdaa`. The separate flat stop was dropped, because maneuver mode does it on an empty road. The numbers are in [PR_2_control.md](PR_2_control.md).
+
+| Pass condition | Result |
+| --- | --- |
+| Start from stop: moving within 1.1 s, strongest half second under 2.0 m/s² | Yes: 0.81 to 0.85 s, 1.77 to 1.84 m/s² |
+| No rollback, false start or fault, cruise main stays on | Yes, on the pull-aways openpilot did |
+| Throttle and brake never on together | Yes, 0 of 23,575 commands |
+| Nothing refused except as the driver takes over | Yes |
+| Two valid runs of each maneuver | Yes, all 21 valid |
+| Highway | **Partly.** 2 minutes above 45 mph, top speed 51 mph. No fault |
+| Uphill stop and pull-away | **Half.** openpilot stopped behind a car on a 5.7° hill and held. The driver pressed the gas before openpilot pulled away. On up to 2° it pulled away by itself |
+
+- **Hard braking** was -3.61 to -3.67 m/s² over the strongest half second in all three runs, slightly over -3.5, on a slight uphill. openpilot asked for exactly -3.5.
+- **Highest acceleration:** 2.05 m/s² over half a second at 344 s, pulling away with 2.0 requested.
+- **Cruise drops without a button:** all came with a light brake tap, seen as the brake light switch or, at 47 mph, a brief pedal reading.

@@ -8,7 +8,7 @@ This branch is the test build for the pull requests. It is sunnypilot master wit
 | 2 | `subaru-preglobal-long-control` | Controller and tune for the 2019 Outback 2.5i | [PR_2_control.md](PR_2_control.md) |
 | 3 | `subaru-long-adding-a-car` | Guide for other pre-global owners: what to record and prove | `docs/SUBARU_LONG.md` in that branch |
 
-PR 1 is one commit on current sunnypilot/opendbc master (`4cae2ae0`) and PR 2 is on top of it, with a commit from Matt Purnell that renames the controller so global cars can share it. Together they do the same as `subaru-outback-2018-long` at `ac5b47a8`. The car's build uses the next commit on that branch, `f508cdaa`, which adds the pull-away fix. The fix goes into PR 2 once it has been driven. The guide still needs the same clean-up.
+PR 1 is one commit on current sunnypilot/opendbc master (`4cae2ae0`) and PR 2 is on top of it, with a commit from Matt Purnell that renames the controller so global cars can share it. Together they do the same as `subaru-outback-2018-long` at `ac5b47a8`. The car's build uses the next commit on that branch, `f508cdaa`, which adds the pull-away fix. It has been driven and is now in PR 2 too. The guide still needs the same clean-up.
 
 ## Scope
 
@@ -22,8 +22,10 @@ The branch and folder names say 2018 because of the platform's name, `SUBARU_OUT
 
 - [x] Credit: Matt Purnell is fine with it and asked to credit nathanakalish too, who laid the groundwork
 - [ ] Matt Purnell agrees to one shared safety PR, based on this version instead of `pr-sp-preglobal-safety`
-- [ ] The drives in [TEST_PLAN.md](TEST_PLAN.md), on this exact build. Done 2026-12-21, except highway speed
-- [x] A longitudinal maneuver report: `00000035--aeace1d462`, 2026-12-21. Slightly over the limits in places, see the test plan
+- [ ] The drives in [TEST_PLAN.md](TEST_PLAN.md), on this exact build. Done 2026-12-21, except above 51 mph
+- [x] A longitudinal maneuver report on the final code: `0000003a--e6d43fe20c`, 2026-12-21
+- [ ] The three routes for each PR made public, then both descriptions pasted in
+- [ ] Worth having: 10 minutes above 55 mph, and openpilot pulling away on a steeper hill
 - [x] A real AEB event with longitudinal on: route `00000028`, 2026-12-21, on an earlier build with the same pass-through logic. Then `0000002a` and `0000002b`
 - [ ] An explanation for the route 18 fault, or enough clean pull-aways to show it is gone. The last four drives on the earlier build (routes 25 to 28) had 16 stops with openpilot engaged and no cruise drop or fault, and the drives on this branch (`0000002b`, `0000002f`) had 8 more
 - [ ] What else sets the camera's `Signal2` cancel bit
