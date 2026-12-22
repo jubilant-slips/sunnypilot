@@ -19,7 +19,21 @@ The first pre-global car with alpha longitudinal: the 2019 Outback 2.5i, keeping
 
 **On the road.** 17 minutes of openpilot controlling speed, up to 48 mph, without a fault. It held four stops for 18 to 43 s. In three pull-aways it asked for up to 1.6, 2.0 and 2.0 m/s², and the car's strongest half second was 1.76, 1.80 and 1.79 m/s². `aEgo` read 2.19 for under 0.2 s as the wheels started to turn in the last one, while the comma's accelerometer read about 1.5. Above 10 mph the car followed requests within 0.18 to 0.28 m/s² RMS.
 
-**Not covered.** Highway speed, and the cancel button. A longitudinal maneuver report is still to come.
+**Maneuver report.** All seven maneuvers, three runs each, 20 of 21 valid (cancel was pressed during one). No fault, no AEB, and throttle and brake never on together.
+
+| Maneuver | Strongest half second, m/s² | Mean time to reach the request |
+| --- | --- | --- |
+| Start from stop, 1.5 | 1.96 to 2.10 | 1.78 s |
+| Gas, 1.0 from 20 mph | 1.31 to 1.37 | 0.90 s |
+| Gas, 2.0 from 20 mph | 1.69 to 1.95 | Not reached |
+| Brake, 1.0 from 20 mph | -1.33 to -1.57 | 0.98 s |
+| Brake, 3.5 from 20 mph | -3.23 to -3.65 | 1.15 s, one run of three |
+
+The half seconds are from wheel speed, the times are the report's own, from the comma's motion sensors. The highest acceleration with openpilot in control was 2.18 m/s², getting up to speed on a 2.5° downhill, or 1.75 without the slope. The strongest braking was -3.65 over half a second and -3.48 over a full second. A pull-away starts about 1.5 s after the request: the brake takes 1 s to release and the engine another 0.5 s. openpilot's request grows from 1.5 to 2.0 in that time, so the car pulls away harder than first asked.
+
+**Cancel button.** Pressed at 18 mph, cruise was off within 0.1 s.
+
+**Not covered.** Highway speed.
 
 **Open.** On an earlier build, cruise main turned off once after a standstill hold, and the car faulted when the gas was pressed. The cause isn't known. It didn't happen in 24 stops with openpilot engaged on six later drives.
 

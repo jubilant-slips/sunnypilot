@@ -100,7 +100,7 @@ sunnypilot `34a93ed4`, opendbc `ac5b47a8`. 15.7 min moving, all with openpilot c
 
 ## Maneuver report, highway and cancel button
 
-**Proposed 2026-12-22, not agreed yet.** Build: the one on the car, opendbc `ac5b47a8`. Nothing to install. It replaces step 5 above. About 45 minutes, plus getting there.
+**Proposed 2026-12-22.** Driven the same evening, before the plan was formally agreed; results below. Build: the one on the car, opendbc `ac5b47a8`. Nothing to install. It replaces step 5 above. About 45 minutes, plus getting there.
 
 This is openpilot's own test, `openpilot/tools/longitudinal_maneuvers`. It commands seven maneuvers, three runs each, and makes the report comma asks for with longitudinal changes.
 
@@ -149,3 +149,21 @@ The wheel may swing from side to side below about 12 mph, as at the bookmark on 
 - Highway: no fault, no unexplained cancel.
 
 A result outside the limits goes in the pull request too, with the fix.
+
+### Results, 2026-12-21 evening: `00000035--aeace1d462`
+
+sunnypilot `34a93ed4`, opendbc `ac5b47a8`. All seven maneuvers finished. 20 of 21 runs are valid; cancel was pressed during the second creep run. The numbers are in [PR_2_control.md](PR_2_control.md).
+
+| Pass condition | Result |
+| --- | --- |
+| Two valid runs of each | Yes |
+| Strongest half second between -3.5 and +2.0 m/s² | **No, slightly over both.** +2.18 on a 2.5° downhill (1.75 without the slope), up to 2.10 as the wheels start to turn, and -3.65 in one of three hard brakes (-3.48 over a full second) |
+| No fault, throttle and brake never together | Yes, 0 of 10,667 commands |
+| Nothing refused except as the driver takes over | Yes |
+| Cancel drops cruise straight away | Yes: `00000036--4085df7df2`, 18 mph, within 0.1 s |
+| Highway | **Not driven.** Top speed was 32 mph |
+
+- **Start from stop:** the car moves about 1.5 s after the request. The brake takes 1 s to release, then the engine needs 0.5 s. openpilot's request grows from 1.5 to 2.0 m/s² while it waits, so the car then pulls away at about 2.0.
+- **Camera braking after cruise turns off:** the driver braked at 31 mph while the camera was braking for its own ACC. Its braking ramped down from 421 over 0.85 s and was passed to the car, and openpilot's messages were refused meanwhile. The same ramp follows cruise turning off in 7 other places in the logs, including the stock drive `00000010`. It isn't AEB, and the stock car gets it too.
+- **Cruise dropping in `00000037--0eb5a1e4d8` at 32.4 s:** the brake light switch came on 30 ms before, so it was a light brake tap. Cruise main turning off in `00000033` and `00000035` was the button.
+- `00000033--10cceffe62` was a first try at the maneuvers. The driver took over during the set-up each time, so no run started. It also had a `controlsMismatch` for 1 s while parked, just after start-up. The same happened at start-up in 2 of the other 55 drives logged, `0000000f` and `00000016`, so it isn't from maneuver mode.

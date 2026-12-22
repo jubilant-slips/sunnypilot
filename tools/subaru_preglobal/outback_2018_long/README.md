@@ -22,8 +22,8 @@ The branch and folder names say 2018 because of the platform's name, `SUBARU_OUT
 
 - [x] Credit: Matt Purnell is fine with it and asked to credit nathanakalish too, who laid the groundwork
 - [ ] Matt Purnell agrees to one shared safety PR, based on this version instead of `pr-sp-preglobal-safety`
-- [ ] The drives in [TEST_PLAN.md](TEST_PLAN.md), on this exact build. Done 2026-12-21, except highway speed and the cancel button
-- [ ] A longitudinal maneuver report
+- [ ] The drives in [TEST_PLAN.md](TEST_PLAN.md), on this exact build. Done 2026-12-21, except highway speed
+- [x] A longitudinal maneuver report: `00000035--aeace1d462`, 2026-12-21. Slightly over the limits in places, see the test plan
 - [x] A real AEB event with longitudinal on: route `00000028`, 2026-12-21, on an earlier build with the same pass-through logic. Then `0000002a` and `0000002b`
 - [ ] An explanation for the route 18 fault, or enough clean pull-aways to show it is gone. The last four drives on the earlier build (routes 25 to 28) had 16 stops with openpilot engaged and no cruise drop or fault, and the drives on this branch (`0000002b`, `0000002f`) had 8 more
 - [ ] What else sets the camera's `Signal2` cancel bit
