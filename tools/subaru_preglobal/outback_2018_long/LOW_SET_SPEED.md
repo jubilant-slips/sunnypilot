@@ -31,7 +31,7 @@ Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-s
 - EyeSight counts RES too, so its own set speed ends up higher, by up to 15 mph. openpilot sends the dash EyeSight's status message (`ES_DashStatus`, 0x166) with openpilot's set speed in it.
 - Safety blocks that message unless it is one of EyeSight's last two with only the set speed changed.
 
-**If openpilot crashes or the comma loses power while cruise is on, EyeSight may carry on with its own, higher set speed.** Brake if that happens.
+**If openpilot crashes or the comma loses power while cruise is on, EyeSight may take over and accelerate hard.** Brake straight away, which turns cruise off. See [If the comma dies](#if-the-comma-dies).
 
 Replayed through version 2, every logged tap gives the right step, and all 86 times cruise was turned on with SET below 20, it takes the current speed.
 
@@ -39,6 +39,34 @@ Replayed through version 2, every logged tap gives the right step, and all 86 ti
 
 - Whether the dash takes its set speed from this message, and shows numbers below 20.
 - Whether anything else in the car uses it.
+
+## If the comma dies
+
+Checked in 492 logged segments on 2026-12-23. What the car really does has not been seen. **Don't test it by unplugging the comma while driving.**
+
+- EyeSight sees the car stay below its own set speed and keeps asking for more gas. In drive 1, with EyeSight at 20 and openpilot at 15 or lower, its `Cruise_Throttle` reached 6233 at about 11 mph. openpilot's own limit there is about 2960. openpilot replaces that command only while it runs.
+- This isn't new in version 2. It can happen in any build with openpilot longitudinal when openpilot goes slower than EyeSight wants. Low set speeds make it last longer.
+- openpilot can't lower EyeSight's set speed. No message on any of the three buses has the buttons before EyeSight reports them, so they are probably wired to it.
+
+### Considered: telling EyeSight that cruise is off
+
+Not built. It would change `Cruise_Activated` in the `CruiseControl` (0x144) copy sent to EyeSight.
+
+For it:
+
+- EyeSight's own cruise state follows 0x144 about 40 ms later.
+- With cruise off and no foot on the gas, its `Cruise_Throttle` never went above 2220 (74,780 frames, without openpilot driving).
+- With cruise off, 8 of 12 collision warnings led to braking, up to a pressure of 1402.
+
+Against it:
+
+- When the comma dies, EyeSight sees the car's real message again, with cruise on, and could switch itself back on. Every logged switch-on had a button press, so this is unknown.
+- The car doesn't drop cruise when `ES_Status.Cruise_Activated` goes to 0: it stayed on in 183 of 187 times openpilot sent that for over 0.3 s, for up to 25 s.
+- It does drop cruise on EyeSight's cancel request (`ES_Distance.Signal2`, bit value 2). With cruise off, that was set only 52% of the time while coasting at 3 to 20 mph.
+- Other messages would still say cruise is on, which might fault EyeSight. A fault turns off its emergency braking until the car is restarted.
+- It's unknown what RES does to its set speed in that state, or how to switch it back on above 20 without a button press.
+
+The cancel request was set 100% of the time with the driver braking while moving. Faking the brake pedal to get it is ruled out: it would give the emergency braking false information.
 
 ## Test plan for version 2
 
@@ -52,7 +80,9 @@ Hands on the wheel and foot over the brake throughout. Steps 3 to 5 need an empt
 | 4. Turning it on | Press SET at about 15 mph. Brake, then RES | 15 both times |
 | 5. Holding | 10 mph for 2 minutes, then 5 mph for a minute | Cruise stays on. Slows down only for a reason |
 
-Use the low speeds in traffic only after all five pass. Upload all logs.
+**Don't use set speeds below 20 in traffic, even after all five pass**, until [the comma dying](#if-the-comma-dies) is solved. Use them only on an empty road with a foot over the brake. Before driving, check that the comma's cable is firmly seated. Upload all logs.
+
+**If the comma goes dark or restarts, brake straight away**, at any speed.
 
 **Stop if** there is any fault or a new warning light, the dash goes blank or flickers, the dash and the comma disagree, the car surges or brakes when it shouldn't, cruise turns itself off, or the wheel swings.
 
