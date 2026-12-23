@@ -122,6 +122,8 @@ Replayed through version 2, every logged tap gives the right step, and all 86 ti
 
 ## If the comma dies
 
+All options and a recommendation: [POWER_LOSS.md](POWER_LOSS.md).
+
 Checked in 492 logged segments on 2026-12-23. What the car really does has not been recorded. **Don't test it by unplugging the comma while driving.**
 
 - EyeSight sees the car stay below its own set speed and keeps asking for more gas. In drive 1, with EyeSight at 20 and openpilot at 15 or lower, its `Cruise_Throttle` reached 6233 at about 11 mph. openpilot's own limit there is about 2960. openpilot replaces that command only while it runs.
