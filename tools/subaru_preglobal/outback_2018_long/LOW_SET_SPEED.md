@@ -8,7 +8,8 @@ Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-s
 | 2 | `70218837` | Driven 2026-12-22, drives 2 and 3. Every step is right, but the set speed can jump for 0.16 s when cruise is turned on with SET |
 | 2.1 | `cfd87616` | Driven 2026-12-23, drive 4. Version 2 with that jump fixed. Passed, but swings between 4 and 7 mph at a set speed of 5 |
 | 2.2 | `66cc5ebb` | Driven 2026-12-23, drives 5 and 6. Version 2.1 with a steadier 5 mph. Passed, but not yet at a steady 5 mph uphill |
-| 2.3 | `b0e0c317` | **Not driven.** Version 2.2, and SET takes the current speed with the gas pressed |
+| 2.3 | `b0e0c317` | Driven 2026-12-23, drive 7. Version 2.2, and SET takes the current speed with the gas pressed. Passed, but not just after releasing the gas |
+| 2.4 | `e7328f59` | **Not driven.** Version 2.3, and SET also takes the current speed up to 1 s after releasing the gas. Set speeds below 20 only for cars set to mph |
 
 ## Drive 1: `00000053--88629a7a78`, version 1
 
@@ -62,15 +63,36 @@ Replayed over all 502 logged segments, version 2 would have jumped 19 times and 
 - Three pull-aways peaked at 1.9 to 2.1 m/s², against 1.7 to 2.1 before.
 - Once, the car ahead crept and slowed again: the car started, braked below 1 mph, and then went. 2.2 changes nothing at that speed.
 
+## Drive 7: `00000063--a1e3abb07b`, version 2.3
+
+About 10 minutes, for the test plan of version 2.3. No EyeSight or steering fault. All 16 times cruise turned off, the driver was braking.
+
+| Step | Result |
+| --- | --- |
+| SET with gas, from 20 | 3 of 3 went to 30 or 31, never below 20 first |
+| SET with gas, below 20 | 3 of 3 went from 10 to 16 or 17 |
+| SET with gas, EyeSight's set speed higher | 15 to 21, 15 to 22, then 22 to 35 |
+| SET without gas, then RES | 5 mph steps |
+| Holding SET with gas | EyeSight counts down 1 mph at a time in 3 of 3, like openpilot |
+| 5 mph uphill | 4.5 to 5.3 mph for 19 s and 5.0 to 5.5 for 13 s, 3 to 4 degrees up, no throttle jumps |
+
+- **Failed, fixed in 2.4:** a tap of SET 0.28 and 0.18 s after releasing the gas. EyeSight took the current speed (31 and 30), openpilot went from 20 to 15.
+- Not covered: 5 minutes parked, normal driving, the CRUISE button, km/h. The holds at 5 were shorter than the planned minute.
+
+**Why it failed:** EyeSight treats the gas as still pressed for about a second. In all 38 logged taps of SET while driving faster than its set speed, it took the current speed up to 0.93 s after the release, and stepped down from 1.29 s. 2.4 uses 1 s.
+
+Replayed over all 548 logged segments, 2.4 differs from 2.3 in 8 places. All 8 start with a tap of SET within a second of releasing the gas.
+
 ## Version 2
 
 | Set speed | SET | RES |
 | --- | --- | --- |
 | Turning cruise on | The current speed, 5 at the lowest | The last set speed |
-| On | Tap: next multiple of 5 down, to 5. Hold: 1 mph at a time | Tap: next multiple of 5 up. Hold: 1 mph at a time |
+| On | Tap: next multiple of 5 down, to 5. With the gas pressed or released less than 1 s ago, and faster than the set speed: the current speed. Hold: 1 mph at a time | Tap: next multiple of 5 up. Hold: 1 mph at a time |
 
 - The steps are the same all the way up and down: 35, 30, 25, 20, 15, 10, 5 and back.
-- The set speed is EyeSight's until it goes below 20. From then on openpilot counts the presses itself, until cruise is turned on with SET at 20 or faster, or cruise main is switched off.
+- The set speed is EyeSight's until it goes below 20. From then on openpilot counts the presses itself, until cruise is turned on with SET at 20 or faster, SET takes a current speed above EyeSight's set speed, or cruise main is switched off.
+- Only for cars set to mph. In km/h the set speed is always EyeSight's, because its minimum there has not been measured.
 - EyeSight counts RES too, so its own set speed ends up higher, by up to 15 mph. openpilot sends the dash EyeSight's status message (`ES_DashStatus`, 0x166) with openpilot's set speed in it.
 - Safety blocks that message unless it is one of EyeSight's last two with only the set speed changed.
 
@@ -110,67 +132,28 @@ Against it:
 
 The cancel request was set 100% of the time with the driver braking while moving. Faking the brake pedal to get it is ruled out: it would give the emergency braking false information.
 
-## Test plan for version 2.3
+## Test plan for version 2.4
 
-**Proposed 2026-12-23.** If it passes, the comma losing power is the only open problem of this feature. Two drives, about an hour.
-
-What changed: tapping SET with the gas pressed, while driving faster than the set speed, takes the current speed, like EyeSight. In 2.2 it went from 20 to 15 while driving 40.
-
-### Before driving
+If it passes, the comma losing power is the only open problem of this feature. About 40 minutes. What 2.3 passed in drive 7 doesn't need repeating.
 
 - **Don't test the comma losing power.** Check that its cable is firmly seated. If it goes dark or restarts, brake straight away.
-- Sections A and B: an empty, straight road or large empty lot, dry, in daylight, nobody ahead or behind. Foot over the brake.
-- Press the bookmark button after anything odd. Read the dash only when it is safe; the logs have the numbers.
-
-### A. Low speeds in mph
+- Steps 2 and 3: an empty, straight road or large empty lot, dry, in daylight, nobody ahead or behind. Foot over the brake.
+- Press the bookmark button after anything odd.
 
 | Step | What to do | Pass |
 | --- | --- | --- |
-| A1. Parked | Idle 5 minutes in park, alpha longitudinal on. Turn cruise main on and off | No fault, the dash looks normal |
-| A2. SET with gas, from 20 | Set speed 20. Gas to about 30, tap SET, release the gas. Three times | The dash goes to about 30, never below 20 first. The car holds that speed |
-| A3. SET with gas, below 20 | Set speed 10. Gas to about 15, tap SET, release. Three times | About 15, and the car holds it |
-| A4. With EyeSight's set speed higher | Set speed 10, RES to 15. Gas to about 20, tap SET. Then gas to about 35, tap SET | About 20, then about 35 |
-| A5. SET without gas | At 15, foot off the gas, tap SET. Then RES | 10, then 15 |
-| A6. Holding SET with gas | Set speed 30. Gas to about 40, hold SET for 3 seconds, release both. Twice | Nothing to pass: it shows what EyeSight does, which openpilot should copy below 20 |
-| A7. 5 mph uphill | The uphill stretch from drive 4, or another gentle hill. Set speed 5 for a full minute, twice | 4 to 6 mph, no repeated surging, cruise stays on |
+| 1. Parked | Idle 5 minutes in park, alpha longitudinal on. Turn cruise main on and off | No fault, the dash looks normal |
+| 2. SET just after the gas, from 20 | Set speed 20. Gas to about 30, release the gas, tap SET right away. Three times | About 30, never below 20 first |
+| 3. SET just after the gas, below 20 | Set speed 10. Gas to about 15, release the gas, tap SET right away. Three times | About 15. A few seconds later, SET goes down to the next multiple of 5 |
+| 4. Normal driving | 20 minutes on usual roads, set speed 25 or more, with stops and pull-aways behind other cars as they come. Turn cruise off once with the CRUISE button | As before, no fault, dash and comma always agree |
 
-### B. The same in km/h
+**Stop if** there is any fault or new warning light, the dash goes blank or flickers, the dash and the comma disagree, the car surges or brakes when it shouldn't, or cruise turns itself off.
 
-Parked, change the car's units to km/h, and the comma's too (Settings > Toggles > Use Metric System). Skip B if the car has no such setting: km/h then stays untested, and the PR has to say so.
-
-| Step | What to do | Pass |
-| --- | --- | --- |
-| B1. Down and up | From 50, tap SET down to 10, then RES up to 50 | 45, 40, 35, 30, 25, 20, 15, 10 and back. Dash and comma agree |
-| B2. Turning it on | Cruise off, press SET at about 22 km/h. Brake, then RES | About 22 both times |
-| B3. SET with gas | Set speed 20. Gas to about 28, tap SET. Then gas to about 50, tap SET | About 28, then about 50 |
-| B4. Holding | 10 km/h for a minute, on the flat | Steady, cruise stays on |
-
-Parked, change both back to mph.
-
-### C. Normal driving
-
-20 minutes on usual roads, set speed 25 mph or more, with stops and pull-aways behind other cars as they come. Turn cruise off once with the CRUISE button and once with the brake. Pass: as before, no fault, and dash and comma always agree.
-
-### Stop if
-
-There is any fault or new warning light, the dash goes blank or flickers, the dash and the comma disagree, the car surges or brakes when it shouldn't, or cruise turns itself off.
-
-### What the results close
-
-| Open point | Closed by |
-| --- | --- |
-| SET with the gas pressed | A2 to A5 |
-| Holding SET with the gas pressed | A6. If EyeSight takes the current speed there too, openpilot needs a small change, and that one step again |
-| A steady 5 mph uphill | A7 |
-| km/h | B |
-| No change in normal driving | C |
-| One car only | Not by a drive. The code only turns on for this engine firmware, so the PR states it as its scope |
-
-Upload all logs for every route. Going back to version 2.2: sunnypilot commit `576c2b0c`, on the same branch.
+Upload all logs for every route. Going back to version 2.3: sunnypilot commit `1aaf5255`, on the same branch.
 
 ## Test plan for version 2
 
-Steps 1 to 5 of version 2 passed with 2.1, except for how steady 5 mph is. The steps for 2.2 passed in drives 5 and 6, with shorter holds. Still to do: hold 5 mph uphill for a minute.
+Steps 1 to 5 of version 2 passed with 2.1, except for how steady 5 mph is. The steps for 2.2 passed in drives 5 and 6, with shorter holds.
 
 ### Version 2.2
 
