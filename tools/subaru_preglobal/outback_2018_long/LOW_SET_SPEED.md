@@ -9,7 +9,7 @@ Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-s
 | 2.1 | `cfd87616` | Driven 2026-12-23, drive 4. Version 2 with that jump fixed. Passed, but swings between 4 and 7 mph at a set speed of 5 |
 | 2.2 | `66cc5ebb` | Driven 2026-12-23, drives 5 and 6. Version 2.1 with a steadier 5 mph. Passed, but not yet at a steady 5 mph uphill |
 | 2.3 | `b0e0c317` | Driven 2026-12-23, drive 7. Version 2.2, and SET takes the current speed with the gas pressed. Passed, but not just after releasing the gas |
-| 2.4 | `e7328f59` | **Not driven.** Version 2.3, and SET also takes the current speed up to 1 s after releasing the gas. Set speeds below 20 only for cars set to mph |
+| 2.4 | `e7328f59` | Driven 2026-12-23, drive 8. Passed. Version 2.3, and SET also takes the current speed up to 1 s after releasing the gas. Set speeds below 20 only for cars set to mph |
 
 ## Drive 1: `00000053--88629a7a78`, version 1
 
@@ -83,6 +83,22 @@ About 10 minutes, for the test plan of version 2.3. No EyeSight or steering faul
 
 Replayed over all 548 logged segments, 2.4 differs from 2.3 in 8 places. All 8 start with a tap of SET within a second of releasing the gas.
 
+## Drive 8: `00000067--6549d0f662`, version 2.4
+
+About 17 minutes, for the test plan of version 2.4. No EyeSight or steering fault. All 7 times cruise turned off, the driver was braking.
+
+| Step | Result |
+| --- | --- |
+| Parked | No fault in 3 minutes, not the planned 5. Cruise main off and on twice |
+| SET just after the gas, from 20 or 21 | 3 of 3 went to 30 or 31, never lower first |
+| SET just after the gas, from 10 or 11 | 3 of 3 went to 16, 17 or 18. SET over 3 s after the gas stepped down |
+| Normal driving | About 11 minutes at set speeds of 25 or more. Three full stops, braking at 1.1 to 1.5 m/s² at most, 3.9 m behind the car in the one with a car ahead. Pull-aways peaked at 1.9 to 2.0 m/s² |
+
+- The taps of SET came 0 to 0.6 s after the gas.
+- openpilot braked at up to about 2.3 m/s² from 30 to 6 mph just before the driver turned right. That was the driving model, not the set speed.
+- In the next drive, `00000068--3dad31f3f7`, EyeSight gave a collision warning at about 5 mph with cruise off, and the driver braked. The panda refused openpilot's messages for those 3.4 s and passed on all of EyeSight's, as intended.
+- Not covered: the CRUISE button to turn cruise off (passed in drive 4), km/h.
+
 ## Version 2
 
 | Set speed | SET | RES |
@@ -108,8 +124,9 @@ Replayed through version 2, every logged tap gives the right step, and all 86 ti
 
 Checked in 492 logged segments on 2026-12-23. What the car really does has not been recorded. **Don't test it by unplugging the comma while driving.**
 
-- EyeSight sees the car stay below its own set speed and keeps asking for more gas. In drive 1, with EyeSight at 20 and openpilot at 15 or lower, its `Cruise_Throttle` reached 6233 at about 11 mph. openpilot's own limit there is about 2960. The highest so far is 7373, in drive 5, below 15 mph. openpilot replaces that command only while it runs.
-- This isn't new in version 2. It can happen in any build with openpilot longitudinal when openpilot goes slower than EyeSight wants. Low set speeds make it last longer.
+- EyeSight sees the car stay below its own set speed and keeps asking for more gas. In drive 1, with EyeSight at 20 and openpilot at 15 or lower, its `Cruise_Throttle` reached 6233 at about 11 mph. openpilot's own limit there is about 2960. openpilot replaces that command only while it runs.
+- The highest in all logged drives with openpilot longitudinal: 6630 with EyeSight at 20, 7373 below 15 mph, and **9307 at set speeds of 45 to 55**. `Cruise_Throttle` has 13 bits, so above 8191 it starts again from 0 and the next bits go from 1 to 2. Readings of that signal alone miss this.
+- This isn't new in version 2. It can happen in any build with openpilot longitudinal when openpilot goes slower than EyeSight wants. The highest requests come at normal set speeds. Low set speeds make it last longer.
 - openpilot can't lower EyeSight's set speed. No message on any of the three buses has the buttons before EyeSight reports them, so they are probably wired to it.
 
 ### Considered: telling EyeSight that cruise is off
@@ -134,11 +151,7 @@ The cancel request was set 100% of the time with the driver braking while moving
 
 ## Test plan for version 2.4
 
-If it passes, the comma losing power is the only open problem of this feature. About 40 minutes. What 2.3 passed in drive 7 doesn't need repeating.
-
-- **Don't test the comma losing power.** Check that its cable is firmly seated. If it goes dark or restarts, brake straight away.
-- Steps 2 and 3: an empty, straight road or large empty lot, dry, in daylight, nobody ahead or behind. Foot over the brake.
-- Press the bookmark button after anything odd.
+**Passed in drive 8**, with a shorter parked step and less normal driving than planned. **Don't test the comma losing power.** It is the only open problem of this feature in mph.
 
 | Step | What to do | Pass |
 | --- | --- | --- |
