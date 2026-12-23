@@ -1,58 +1,59 @@
 # Set speeds below 20 mph, 2019 Outback 2.5i
 
-**Test plan agreed 2026-12-23. Not driven yet.**
+Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-speed`: PR 2 (sunnypilot/opendbc#624), the torque tune from sunnypilot/opendbc#625, and this feature.
 
-Build: sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-speed` (`4e24ec18`). That is PR 2 (sunnypilot/opendbc#624) with one commit on top, plus the torque tune from sunnypilot/opendbc#625.
+| Version | opendbc | State |
+| --- | --- | --- |
+| 1 | `4e24ec18` | Driven 2026-12-22. RES jumps from 15 to 25. **Don't use its low speeds in traffic** |
+| 2 | `70218837` | **Proposed 2026-12-23, test plan not agreed yet, not driven.** This branch still points at version 1 |
 
-## What it does
+## Drive 1: `00000053--88629a7a78`, version 1
 
-| Set speed | Who keeps it | SET | RES |
-| --- | --- | --- | --- |
-| Above 20 mph | EyeSight, as before | EyeSight | EyeSight |
-| 20 | EyeSight, as before | Tap: 15. Hold: 19, 18, ... | EyeSight: 25 |
-| Below 20 | openpilot | Tap: 10, 5. Hold: 1 mph at a time | Tap: 10, 15, 20. Hold: 1 mph at a time, stops at 20 |
+- No EyeSight, cruise or steering fault.
+- With the set speed at 15 or lower, cruise stayed on for up to 82 seconds with no car ahead.
+- With nothing to slow for, it held 14.5 to 15.3 mph for 18 seconds at 15.
+- It slowed to 5 to 7 mph several times at a set speed of 13 or 15. That was openpilot's vision (experimental mode), not the set speed.
+- **Failed step 3:** RES at 5, 10 and 15 went to 25, though the button was hidden in `CruiseControl`.
+- At 79.5 s one tap of SET went from 25 to 15.
+- Not covered: a steady 10 or 5 mph.
 
-- The comma shows the real set speed. **The dash keeps showing 20.**
-- A press that brings the speed down to 20 stops there. Going lower takes a new press.
-- After braking or cancel, RES goes back to the last low speed. SET starts at 20.
-- SET with the gas pressed doesn't lower it.
-- Only with openpilot longitudinal. If EyeSight's own set speed leaves 20, EyeSight's applies.
+**Why:** the wheel buttons go to EyeSight first. In all 627 logged presses of SET and RES, its `ES_Distance.Cruise_Button` came about 50 ms before `CruiseControl`. RES can't be hidden from it.
 
-## How
+## Version 2
 
-EyeSight's set speed stays at 20 and ignores SET there, but RES would raise it to 25. So below 20 openpilot hides RES from it. The car's `CruiseControl` message (0x144) now goes to the camera through openpilot, like `Throttle` and `Brake_Type` already do. Safety blocks a copy unless it is one of the car's last ten messages, with nothing changed except that RES may be missing.
+| Set speed | SET | RES |
+| --- | --- | --- |
+| Turning cruise on | The current speed, 5 at the lowest | The last set speed |
+| On | Tap: next multiple of 5 down, to 5. Hold: 1 mph at a time | Tap: next multiple of 5 up. Hold: 1 mph at a time |
 
-## Known from the logs
+- The steps are the same all the way up and down: 35, 30, 25, 20, 15, 10, 5 and back.
+- The set speed is EyeSight's until it goes below 20. From then on openpilot counts the presses itself, until cruise is turned on with SET at 20 or faster, or cruise main is switched off.
+- EyeSight counts RES too, so its own set speed ends up higher, by up to 15 mph. openpilot sends the dash EyeSight's status message (`ES_DashStatus`, 0x166) with openpilot's set speed in it.
+- Safety blocks that message unless it is one of EyeSight's last two with only the set speed changed.
 
-484 log segments, up to a minute each.
+**If openpilot crashes or the comma loses power while cruise is on, EyeSight may carry on with its own, higher set speed.** Brake if that happens.
 
-- EyeSight's set speed never went below 20 with cruise on, and SET at 20 left it at 20.
-- With openpilot longitudinal, cruise stayed on below 20 mph with no car ahead. The longest stretch was 23 seconds.
-- Replayed through the new code, the set speed is EyeSight's everywhere except after 8 presses of SET at 20. Engaging with SET gave 20 all 96 times EyeSight was at 20.
-- RES to go back to a low speed is only covered by unit tests: no log has RES engaging with EyeSight at 20.
+Replayed through version 2, every logged tap gives the right step, and all 86 times cruise was turned on with SET below 20, it takes the current speed.
 
-## Not known until it's driven
+### Not known until it's driven
 
-- Whether EyeSight reads the buttons from this message. If not, RES below 20 raises the set speed to 25.
-- Whether EyeSight accepts the copies. It does for the two other messages.
-- Whether cruise stays on for minutes at 5 to 15 mph with no car ahead. openpilot hides EyeSight's "too slow" cancel, which may have other causes.
-- How steady the speed is. From 5 to 20 mph, requests under 0.4 m/s² were followed within about 0.12 to 0.24 m/s². Below 5 mph the car pulls harder than asked.
-- Steering. From 12 to 3 mph, earlier drives had the wheel swinging left and right.
+- Whether the dash takes its set speed from this message, and shows numbers below 20.
+- Whether anything else in the car uses it.
 
-## Test plan
+## Test plan for version 2
 
-Hands on the wheel and foot over the brake throughout. Steps 3 to 5 need an empty, flat, straight road or a large empty lot, in daylight, with nobody behind or ahead. If EyeSight's own cruise light goes out or the car speeds up, brake.
+Hands on the wheel and foot over the brake throughout. Steps 3 to 5 need an empty, flat, straight road or a large empty lot, in daylight, with nobody behind or ahead.
 
 | Step | What to do | Pass |
 | --- | --- | --- |
-| 1. Parked | Idle 5 minutes in park, alpha longitudinal on. Turn cruise main on and off | No EyeSight or openpilot fault |
+| 1. Parked | Idle 5 minutes in park, alpha longitudinal on. Turn cruise main on and off | No fault. The dash looks normal |
 | 2. Normal speeds | 10 minutes, usual roads, cruise at 25 mph or more. Tap and hold SET and RES, cancel, brake, resume | Dash and comma always show the same speed. No fault |
-| 3. 15 mph | At 20, tap SET. Hold 15 for a minute. Tap RES once, then once more | Comma 15, 20, 25. **The dash stays at 20 after the first RES** |
-| 4. 10 mph | Tap SET down to 10. Hold for 2 minutes. Brake, then press RES | Speed stays within 2 mph, cruise stays on. RES goes back to 10 |
-| 5. 5 mph | Only if step 4 passed. Hold for a minute | The same |
+| 3. Down and up | From 30, tap SET down to 10, then RES back up to 30. Then hold SET from 23 to 17, and RES back | Every tap is 5, every step of a hold is 1. **Dash and comma agree**, also below 20 |
+| 4. Turning it on | Press SET at about 15 mph. Brake, then RES | 15 both times |
+| 5. Holding | 10 mph for 2 minutes, then 5 mph for a minute | Cruise stays on. Slows down only for a reason |
 
 Use the low speeds in traffic only after all five pass. Upload all logs.
 
-**Stop if** EyeSight shows a fault, the car surges or brakes when it shouldn't, cruise turns itself off, the wheel swings, or the first RES at 15 shows 25 on the dash. For the last one, tap SET to get back to 20 and don't use the low speeds.
+**Stop if** there is any fault or a new warning light, the dash goes blank or flickers, the dash and the comma disagree, the car surges or brakes when it shouldn't, cruise turns itself off, or the wheel swings.
 
 Going back: sunnypilot `claude/amazing-goldberg-cwsnur` (`bf02bea4`).
