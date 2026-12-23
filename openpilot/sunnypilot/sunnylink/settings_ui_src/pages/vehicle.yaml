@@ -55,9 +55,9 @@ sections:
     - type: capability
       field: has_longitudinal_control
       equals: true
-  - key: SubaruEyeSightSeatbeltOff
+  - key: SubaruEyeSightDoorOpen
     widget: toggle
-    title: EyeSight Seat Belt Test, pre-Global Only (Experimental)
+    title: EyeSight Door Test, pre-Global Only (Experimental)
     enablement:
     - $ref: '#/macros/offroad'
     - type: capability

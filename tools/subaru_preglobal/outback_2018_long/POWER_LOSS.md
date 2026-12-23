@@ -2,7 +2,7 @@
 
 Assessment of 2026-12-23, for opendbc `subaru-preglobal-low-set-speed` at `e7328f59`. 2019 Outback 2.5i only.
 
-**Nothing here is solved yet.** Option 3 was driven on 2026-12-23. After an unplug EyeSight still switches cruise on by itself, but with the second version it only goes to 20, or openpilot's set speed if that is higher. With the third version, a test, cruise stayed off after four of four unplugs. Until it is, brake straight away if the comma goes dark. **Never test it by unplugging the comma while driving.**
+**Nothing here is solved yet.** Option 3 was driven on 2026-12-23. After an unplug EyeSight still switches cruise on by itself, but with the second version it only goes to 20, or openpilot's set speed if that is higher. With the third version, a test with the seat belt, cruise stayed off after four of four unplugs. The fourth, with a door, should miss less often but isn't driven yet. Until it is, brake straight away if the comma goes dark. **Never test it by unplugging the comma while driving.**
 
 ## The problem
 
@@ -120,7 +120,7 @@ For it:
 
 Still open: longer drives, and a collision warning where cruise stays on until EyeSight brakes.
 
-**Third version, a test: let EyeSight cancel cruise itself.** opendbc `814b7f86`, with its own toggle that is off by default: "EyeSight Seat Belt Test (Experimental)". It needs the option 3 toggle. From all logs so far:
+**Third version, a test: let EyeSight cancel cruise itself.** opendbc `814b7f86`, with its own toggle. Replaced by the fourth version. From all logs up to then:
 
 - EyeSight has a cancel request in ES_Distance (0x161 bit 18). openpilot masks it. After a loss it would reach the car directly.
 - One message with it was enough: cruise ended within 30 ms in all 32 cases where one was sent to the car.
@@ -134,8 +134,8 @@ The candidate is the driver's seat belt (0x282 bit 40, every 100 ms), in EyeSigh
 - Only while cruise is on, EyeSight's copy says unbuckled. The rest of the car gets the real belt.
 - The panda only accepts a copy of one of the car's last two messages, with the belt unchanged or unbuckled, never buckled when it isn't.
 - **It won't work every time.** EyeSight reacts to the belt within 10 to 20 ms. With the logged message timing, in 10 to 18% of losses it would see the real belt before it sends its next message. Then it is as without this: up to openpilot's set speed or 20.
-- A driver's door that seems open could close that gap, because that message (0x374) only comes once a second. Not built, no evidence in the logs that EyeSight reacts to it.
-- Emergency braking: Subaru's EyeSight manuals that fit the 2015, 2018 and 2019 Legacy/Outback (MSA5M1518D, 1814A, 1914A; they don't name the model) list the driver's belt as a reason for cruise control and lane keeping to cancel. They don't list it for Pre-Collision Braking, which doesn't operate at 1 mph or less, at 100 mph or more, or while Vehicle Dynamics Control is active. An open door does matter there: it releases the brake after an emergency stop. So the belt is the better choice. This is from the manual, not measured.
+- A door that seems open could close that gap, because that message (0x374) only comes every 1.2 s. See the fourth version.
+- Emergency braking: Subaru's EyeSight manuals that fit the 2015, 2018 and 2019 Legacy/Outback (MSA5M1518D, 1814A, 1914A; they don't name the model) list the driver's belt as a reason for cruise control and lane keeping to cancel. They don't list it for Pre-Collision Braking, which doesn't operate at 1 mph or less, at 100 mph or more, or while Vehicle Dynamics Control is active. An open door does matter there: it releases the brake after an emergency stop. This is from the manual, not measured.
 - While EyeSight has a collision event, its own messages go to the car, with the cancel request. So cruise should turn off then. Not seen yet.
 
 Replayed over 14 public log segments: every copy matches the car's message apart from the belt, the panda refuses none except where the old code is refused too, and with the toggle off everything is the same as before.
@@ -156,7 +156,34 @@ Replayed over 14 public log segments: every copy matches the car's message apart
 - Four out of four fits the estimate of 82 to 90%, but doesn't show that it always works.
 - Collision warnings at 1 to 4 mph in `0000007a`: warnings and a light pre-charge (20), no braking stage. Cruise was off, so EyeSight saw the real belt. They say nothing about braking with the belt told unbuckled.
 
-Still open: emergency braking with the belt told unbuckled, how often it misses, longer drives, and other cars.
+**Fourth version, a test, not driven yet: a door instead of the seat belt.** opendbc `2c930fb9`, with its own toggle that is off by default: "EyeSight Door Test (Experimental)". It needs the option 3 toggle. The seat belt code is removed, it's still in `814b7f86`.
+
+The car sends the seat belt 10 times a second, but the doors (0x374) only every 1.2 s (never longer in 13,225 gaps), and right away when something in it changes. So EyeSight keeps asking to cancel for longer after a loss. Estimated from the logged message timing, if EyeSight reacts within 10 to 30 ms and one message is enough, as with the seat belt:
+
+| EyeSight is told | No cancel request gets out |
+| --- | --- |
+| Belt unbuckled | 4 to 18% |
+| Door open | 0.3 to 1.3% |
+| Both | 0.1 to 0.5% |
+
+- While cruise is on, EyeSight's copy says that one door is open (bit 24, the one that is open most often in the logs). The rest of the car gets the real doors.
+- openpilot sends an extra copy right away when that changes, as the car does itself.
+- **Collision safeguard.** An open door releases the brakes after an emergency stop. EyeSight gets the real doors as soon as it has a collision event, or openpilot has a collision warning or brakes harder than 2 m/s², and for 3 s after. The panda refuses an opened door during EyeSight's event. It doesn't help if a door keeps EyeSight from noticing the danger at all.
+- The panda never accepts a closed door when the car's is open.
+- Unknown: whether EyeSight asks to cancel with a door open while driving. Subaru's manual says so, but in the logs doors were only open in P, where it always asks.
+- Other signals from the manual's list: X-MODE could be a backup, but its message isn't known yet. The parking brake comes with the red brake warning light, for which Subaru says to turn emergency braking off. Gear and paddles are sent 100 times a second. Vehicle Dynamics Control or a stopped or faulty EyeSight turn emergency braking off.
+
+Replayed over 14 public log segments: all 755 copies are right, the panda refuses none except in the two segments where it refuses everything with the old code too, and with the toggle off everything is the same as before.
+
+Test, in an empty lot, doors closed, belt on and the cable left in:
+
+1. Both toggles on. Drive at 10 to 15 mph with cruise on for a few minutes, turn it off and on a few times.
+2. While parked with the engine on, turn X-MODE on and off three times, 5 s apart, to find its message.
+3. Check the logs for the cancel request, faults and warnings before anything else.
+
+Only if EyeSight asks to cancel all the time: a few unplugs in the same lot at low speed.
+
+Still open: emergency braking with a door told open, how often it misses, longer drives, and other cars.
 
 ### 4. The panda cancels cruise when openpilot stops
 
@@ -189,9 +216,9 @@ The comma's power, its CAN connection and the relay all run through one cable. A
 
 ## Recommendation
 
-1. Now: longer drives with the third version of option 3, the seat belt. It is the first that turned cruise off after a loss.
+1. Now: test the fourth version of option 3, the door, in an empty lot. Then longer drives.
 2. In any case: option 1, and no set speeds below 20 in traffic until it is solved.
-3. If the belt turns out to weaken emergency braking, or misses too often: option 5, with the second version of option 3 until then.
+3. If the door does nothing: X-MODE, or the seat belt again. If it weakens emergency braking: option 5, with the second version of option 3 until then.
 4. Option 4 is a useful addition for crashes in any case.
 
 **Solved means:** after the comma stops, for any reason, cruise is off or the car doesn't speed up, EyeSight has no fault, and its emergency braking works.

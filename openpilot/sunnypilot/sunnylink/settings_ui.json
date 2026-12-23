@@ -2258,9 +2258,9 @@
           ]
         },
         {
-          "key": "SubaruEyeSightSeatbeltOff",
+          "key": "SubaruEyeSightDoorOpen",
           "widget": "toggle",
-          "title": "EyeSight Seat Belt Test, pre-Global Only (Experimental)",
+          "title": "EyeSight Door Test, pre-Global Only (Experimental)",
           "enablement": [
             {
               "type": "offroad_only"
