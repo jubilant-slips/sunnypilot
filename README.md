@@ -20,6 +20,9 @@ It needs a comma 3X or comma four. It has only been developed on one car.
 
 ## Install
 
+> [!CAUTION]
+> **Uninstalling erases everything on the comma,** including drives that haven't been uploaded, and all settings. Upload or copy what you want to keep first. To keep it all on the device, use the SSH steps below instead.
+
 1. Park, with Wi-Fi. Go to **Settings > Software > Uninstall**.
 2. On the setup screen, choose **Custom Software** and enter:
 
@@ -29,12 +32,12 @@ It needs a comma 3X or comma four. It has only been developed on one car.
 
 3. Stay parked until it has finished building. The first start can take a while.
 
-To go back, uninstall and install your usual version.
+To go back, uninstall and install your usual version. This erases the comma again.
 
 <details>
-<summary>If that address doesn't work: install over SSH</summary>
+<summary>Keep your drives and settings, or if that address doesn't work: install over SSH</summary>
 
-This needs sunnypilot or openpilot already installed, with SSH turned on. Run these on the comma, one at a time, and stop if one fails:
+This needs sunnypilot or openpilot already installed, with SSH turned on. It only replaces the software. Run these on the comma while parked, one at a time, and stop if one fails:
 
 ```bash
 export GIT_LFS_SKIP_SMUDGE=1
@@ -50,6 +53,12 @@ cd /data/tmppilot && git -c 'remote.origin.fetch=^refs/heads/*' submodule update
 
 ```bash
 cd /data && mv openpilot openpilot.backup && mv tmppilot openpilot && sudo reboot
+```
+
+To go back:
+
+```bash
+cd /data && mv openpilot openpilot.test && mv openpilot.backup openpilot && sudo reboot
 ```
 
 </details>
