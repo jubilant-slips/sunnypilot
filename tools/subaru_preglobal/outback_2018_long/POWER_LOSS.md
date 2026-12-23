@@ -109,7 +109,7 @@ For it:
 | Log that stops | Speed | openpilot | Car | EyeSight | Reported by the driver |
 | --- | --- | --- | --- | --- | --- |
 | `0000006f--ef55953450` | 9 mph | 15 | 20 | 20 | Cruise came on at 20, not much acceleration |
-| `00000070--cf88d2bca1` | 23 mph | 30 | 30 | 30 | Not mentioned |
+| `00000070--cf88d2bca1` | 23 mph | 30 | 30 | 30 | A cable pull too, what the car did wasn't described |
 | `00000071--52d9d2f7fe` | 7 mph | 7 | 20 | 20 | Went up to 20, slowly |
 
 - What the car did after each loss is only known from the driver. The logs start again after the reboot, with cruise off.
@@ -119,6 +119,20 @@ For it:
 - Found: SET taps within a second of the gas can go 14, 10, 14, 10, 5, because the second tap takes the current speed. That rule is the same without this option.
 
 Still open: longer drives, and a collision warning where cruise stays on until EyeSight brakes.
+
+**Idea, not built: let EyeSight cancel cruise itself.** From all logs so far:
+
+- EyeSight has a cancel request in ES_Distance (0x161 bit 18). openpilot masks it. After a loss it would reach the car directly.
+- One message with it was enough: cruise ended within 30 ms in all 32 cases where one was sent to the car.
+- EyeSight asks to cancel all the time while the brake is pressed at 5+ mph, while the gear is P, R or N, during its startup and after a fault. With cruise told off and the car driving normally it doesn't, so this didn't help in the unplugs.
+- It doesn't stop at once: in 585 brake releases it went on for at least 69 ms. It sends one message every 50 ms, so at least one should reach the car after a loss.
+- So if EyeSight had a reason to ask for a cancel all the time while openpilot drives, cruise should end right after a loss.
+
+The candidate is the driver's seat belt (0x282 bit 40, every 100 ms), in EyeSight's copy only. Faking the brake or the gear is ruled out, emergency braking most likely depends on them. The main switch doesn't work: EyeSight stops asking when it's ready, also with the switch off.
+
+- Evidence for the belt is thin: stopped in D with the brake on, EyeSight asked for a cancel in 27% of readings with the belt on and in all 86 (about 4 s) with it off. The DBC notes an EyeSight message for a disengagement by seat belt.
+- Unknown: whether the belt changes emergency braking or gives a warning. If it weakens emergency braking, this idea is out.
+- Most of it can be tested without unplugging: the log shows whether EyeSight asks to cancel the whole time.
 
 ### 4. The panda cancels cruise when openpilot stops
 
