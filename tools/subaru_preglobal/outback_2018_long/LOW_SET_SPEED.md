@@ -1,6 +1,6 @@
 # Set speeds below 20 mph, 2019 Outback 2.5i
 
-Sunnypilot `claude/wizardly-fermat-0p9d4d` (up to version 2.2: `claude/elegant-hamilton-nuubed`), opendbc `subaru-preglobal-low-set-speed`: PR 2 (sunnypilot/opendbc#624), the torque tune from sunnypilot/opendbc#625, and this feature.
+Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-speed`: PR 2 (sunnypilot/opendbc#624), the torque tune from sunnypilot/opendbc#625, and this feature.
 
 | Version | opendbc | State |
 | --- | --- | --- |
@@ -166,7 +166,7 @@ There is any fault or new warning light, the dash goes blank or flickers, the da
 | No change in normal driving | C |
 | One car only | Not by a drive. The code only turns on for this engine firmware, so the PR states it as its scope |
 
-Upload all logs for every route. Going back: sunnypilot `claude/elegant-hamilton-nuubed` (`576c2b0c`).
+Upload all logs for every route. Going back to version 2.2: sunnypilot commit `576c2b0c`, on the same branch.
 
 ## Test plan for version 2
 
