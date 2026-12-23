@@ -55,8 +55,8 @@ class SubaruSettings(BrandSettings):
       tr("Experimental feature to enable auto-resume during stop-and-go for certain supported Subaru platforms."),
       tr("Experimental feature to enable stop and go for Subaru Global models with manual handbrake. " +
          "Models with electric parking brake should keep this disabled. Thanks to martinl for this implementation!"),
-      tr("With sunnypilot longitudinal control, tells EyeSight that cruise is off, so that it doesn't take over the speed " +
-         "if the comma loses power while driving. Not tested yet. EyeSight's emergency braking may turn off until the car is restarted."),
+      tr("With sunnypilot longitudinal control, tells EyeSight that cruise is off, so that it asks for less gas " +
+         "if the comma loses power while driving. EyeSight still turns cruise on by itself then, and can speed up to its own set speed."),
     ]
 
     for toggle, desc, is_available in zip(self.items, descriptions, available, strict=True):

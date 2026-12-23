@@ -2,7 +2,7 @@
 
 Assessment of 2026-12-23, for opendbc `subaru-preglobal-low-set-speed` at `e7328f59`. 2019 Outback 2.5i only.
 
-**Nothing here is solved yet.** Until it is, brake straight away if the comma goes dark. **Never test it by unplugging the comma while driving.**
+**Nothing here is solved yet.** Option 3 was driven on 2026-12-23: everything worked with openpilot running, but after an unplug EyeSight still switched itself on, set to 30. Until it is, brake straight away if the comma goes dark. **Never test it by unplugging the comma while driving.**
 
 ## The problem
 
@@ -65,7 +65,7 @@ Fix the cable in place, so that it can't come out by accident. After a boot, ope
 
 Built and tested in opendbc `56da8031`, reverted in `8a585a4b`, never driven. EyeSight would speed up to 20 at most, not 30. Its request still reached 6630 at a set speed of 20.
 
-It was reverted because RES would go from 5 straight to 25: EyeSight gets the wheel buttons first, so RES can't be hidden from it. Since version 2.3, SET with the gas pressed can raise the speed and stay below 20, so it is more usable now.
+It was reverted because RES would go from 5 straight to 25: EyeSight gets the wheel buttons first, so RES can't be hidden from it. With option 3 it can, see there. Since version 2.3, SET with the gas pressed can raise the speed and stay below 20, so it is more usable now.
 
 ### 3. Tell EyeSight that cruise is off
 
@@ -79,13 +79,7 @@ For it:
 - If it does, it starts from neutral: in 29 switch-ons at 8+ mph below its set speed, the request stayed below 3850 for the first 2 s, though it reached 5764 within 5 s. That gives the driver about 2 s that they don't have now.
 - With cruise off, 8 of 12 collision warnings led to EyeSight braking. So emergency braking works in that state.
 
-Against it, or unknown:
-
-- Another message from the car (0x360) still says that cruise is on. EyeSight might fault, which turns off emergency braking until the car is restarted.
-- Whether it still passes on the SET and RES presses in that state, and whether the car still holds at a stop.
-- Whether it switches itself on when it sees the car's real message again. That is what a power loss does.
-
-**Built, not driven yet.** opendbc `c80f4be6`, with a toggle that is off by default: "Keep EyeSight Cruise Off (Experimental)".
+**Built.** opendbc `c80f4be6`, with a toggle that is off by default: "Keep EyeSight Cruise Off (Experimental)".
 
 - EyeSight gets every `CruiseControl` message with only `Cruise_Activated` (bit 49) cleared, and the parity bit (bit 8) corrected. All 1.53 million logged messages follow that parity.
 - The set speed comes from the car (`Saved_Speed` in 0x360), because EyeSight has none with cruise off. The car counts the presses itself: while openpilot showed another number on the dash, it stayed on EyeSight's 99.4% of the time.
@@ -95,18 +89,18 @@ Against it, or unknown:
 - The panda only accepts a copy of one of the car's last five messages with that bit cleared.
 - With the toggle off, everything sent is the same as before in 14 public log segments. With it on, all 41,992 copies match the car's messages apart from those two bits.
 
-How to test it without risking a takeover:
+**Driven on 2026-12-23** (sunnypilot `f93e97e2`, logs `00000069` to `0000006c`): 3.9 miles, 8 minutes with cruise on.
 
-1. **Fault check**, in an empty lot at up to 25 mph. Until it has passed, assume that emergency braking may be off.
-   1. Parked: turn openpilot longitudinal and the toggle on, restart the car, turn cruise on with the main button, and wait a minute. No EyeSight warning.
-   2. SET at about 15 mph. openpilot takes over and the dash shows the set speed.
-   3. SET down to 5, then RES up to 25, one tap at a time. The number changes with each tap.
-   4. Hold a steady speed for a minute. Then cancel with the brake and engage again, three times.
-   5. On a quiet road, follow a car to a stop with a foot over the brake. The car holds, and pulls away again.
+- **The unplug: failed.** At 13 mph, openpilot was set to 15. EyeSight and the car were at 30, because RES had been pressed twice from their minimum of 20. The driver reports that cruise came on at 30. So EyeSight switches itself on when it sees the car's real message, without a button press. The next log starts 27 s later, with cruise off at 14.8 mph. How hard the car accelerated is not logged.
+- No EyeSight fault, before or after the unplug.
+- SET and RES worked from 5 to 45. Two stops with cruise on held for 3 and 28 s, and the car pulled away by itself.
+- **Emergency braking works.** Three collision warnings at 1 to 7 mph toward a garage, two of them with braking, up to 1376 and 1717. All of EyeSight's braking reached the car. The first warning came with cruise on. The driver also braked, which turned cruise off before EyeSight's own braking started.
+- **Its gas request did not stay at 1818.** It follows the car's real throttle instead of its own set speed (correlation 0.84 and 0.07). While the car was 8+ mph below its set speed, 95% of its requests were below 3250, about the same as openpilot's. It was never more than 1010 above openpilot's. Without this option that was over 3400 in the first unplug. So there is no jump at the moment of the loss, only what EyeSight does after it switches on.
+- **EyeSight's set speed follows the car's**, about 0.3 s later. Normally EyeSight's changes first.
 
-   Pass: no EyeSight warning, and in the log its gas request stays at 1818 or less. On any warning: brake, turn the toggle off, restart the car.
-2. **Simulate the loss** (not built yet). Stop changing the copy, but keep openpilot running and EyeSight's gas blocked. The log then shows what EyeSight would have asked for, without the car getting it.
-3. Collision warnings with a soft target, as in [TEST_PLAN.md](TEST_PLAN.md).
+**Next: keep the car's set speed at openpilot's.** The car gets the button presses from openpilot's copy of ES_Distance. While openpilot's set speed is below 20, openpilot can hold back SET and RES, so the car stays at 20, and EyeSight with it. Above 20 all three are the same. After a loss, EyeSight would then hold openpilot's own set speed, or go up to 20 at most. That is a limit on the problem, not a fix: cruise still comes on by itself.
+
+This can be checked in the logs with openpilot running, by comparing the three set speeds. It needs no unplugging.
 
 ### 4. The panda cancels cruise when openpilot stops
 
@@ -139,9 +133,9 @@ The comma's power, its CAN connection and the relay all run through one cable. A
 
 ## Recommendation
 
-1. Now: option 3, in the three steps above. If EyeSight stays off after the simulated loss, that solves it without hardware.
+1. Now: add the held-back buttons to option 3. After a loss the car would then not go faster than openpilot's set speed, or 20.
 2. In any case: option 1, and no set speeds below 20 in traffic until it is solved.
-3. If it switches itself back on or faults: option 5. Option 2 is the fallback for set speeds below 20 only.
+3. To have cruise off after a loss: option 5. Option 3 can't do that.
 4. Option 4 is a useful addition for crashes in any case.
 
 **Solved means:** after the comma stops, for any reason, cruise is off or the car doesn't speed up, EyeSight has no fault, and its emergency braking works.
