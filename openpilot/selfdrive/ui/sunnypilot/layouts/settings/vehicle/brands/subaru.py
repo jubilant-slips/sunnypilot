@@ -56,7 +56,8 @@ class SubaruSettings(BrandSettings):
       tr("Experimental feature to enable stop and go for Subaru Global models with manual handbrake. " +
          "Models with electric parking brake should keep this disabled. Thanks to martinl for this implementation!"),
       tr("With sunnypilot longitudinal control, tells EyeSight that cruise is off, so that it asks for less gas " +
-         "if the comma loses power while driving. EyeSight still turns cruise on by itself then, and can speed up to its own set speed."),
+         "if the comma loses power while driving. EyeSight still turns cruise on by itself then, and can speed up to the car's set speed. " +
+         "Set speeds below 20 mph only work with this on."),
     ]
 
     for toggle, desc, is_available in zip(self.items, descriptions, available, strict=True):

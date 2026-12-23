@@ -1,6 +1,6 @@
 # Set speeds below 20 mph, 2019 Outback 2.5i
 
-Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-speed`: PR 2 (sunnypilot/opendbc#624), the torque tune from sunnypilot/opendbc#625, and this feature.
+Sunnypilot `claude/busy-allen-wxjsdp` (versions 1 to 2.4: `claude/elegant-hamilton-nuubed`), opendbc `subaru-preglobal-low-set-speed`: PR 2 (sunnypilot/opendbc#624), the torque tune from sunnypilot/opendbc#625, and this feature.
 
 | Version | opendbc | State |
 | --- | --- | --- |
@@ -10,6 +10,25 @@ Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-s
 | 2.2 | `66cc5ebb` | Driven 2026-12-23, drives 5 and 6. Version 2.1 with a steadier 5 mph. Passed, but not yet at a steady 5 mph uphill |
 | 2.3 | `b0e0c317` | Driven 2026-12-23, drive 7. Version 2.2, and SET takes the current speed with the gas pressed. Passed, but not just after releasing the gas |
 | 2.4 | `e7328f59` | Driven 2026-12-23, drive 8. Passed. Version 2.3, and SET also takes the current speed up to 1 s after releasing the gas. Set speeds below 20 only for cars set to mph |
+| 3 | `d969439d` | **Not driven yet.** On sunnypilot `claude/busy-allen-wxjsdp`. Set speeds below 20 need "Keep EyeSight Cruise Off". With it on, the same messages as the last build driven (`e236748f`) in replayed drives |
+
+## Drive plan for version 3
+
+One build with the code of all the pull requests: 623, 624, 625, and [#2](https://github.com/jubilant-slips/opendbc/pull/2) and [#1](https://github.com/jubilant-slips/opendbc/pull/1) in the opendbc fork. Two drives, so that each has its own route. The setting can only be changed with the car off.
+
+**Before driving:** let it finish building, check that alpha longitudinal is on, and that the comma's cable is firmly seated.
+
+| Drive | Setting | What to do | Pass |
+| --- | --- | --- | --- |
+| A, for 623 to 625 | Off | About 20 minutes on usual roads, set speed 25 or more, with stops and pull-aways as they come. Tap SET down as far as it goes. Turn cruise off once with the CRUISE button | **Stops at 20.** No fault, dash and comma show the same speed |
+| B, for #2 | On | The same, about 20 minutes | No fault, cruise never turns itself off, dash and comma show the same speed |
+| B, for #1 | On | Then on an empty, straight road, foot over the brake: from 30 tap SET down to 5 and RES back to 30. Hold 10 for a minute and 5 for a minute | Every tap is 5, steady speed |
+
+**Stop if** there is any fault or new warning light, the dash and the comma disagree, the car surges or brakes when it shouldn't, or cruise turns itself off.
+
+**If the comma goes dark, brake straight away.** Don't unplug it while driving, and don't drive at a target to get a collision warning. No set speeds below 20 in traffic.
+
+Upload all logs, and note the route of each drive for the pull requests. Going back: sunnypilot `claude/wizardly-fermat-0p9d4d`.
 
 ## Drive 1: `00000053--88629a7a78`, version 1
 
