@@ -81,14 +81,31 @@ For it:
 
 Against it, or unknown:
 
-- Other messages still say that cruise is on. EyeSight might fault, which turns off emergency braking until the car is restarted.
-- What it does with SET and RES in that state, and how it gets its set speed back above 20.
-- The safety code has to allow the changed message, and only that change.
+- Another message from the car (0x360) still says that cruise is on. EyeSight might fault, which turns off emergency braking until the car is restarted.
+- Whether it still passes on the SET and RES presses in that state, and whether the car still holds at a stop.
+- Whether it switches itself on when it sees the car's real message again. That is what a power loss does.
+
+**Built, not driven yet.** opendbc `c80f4be6`, with a toggle that is off by default: "Keep EyeSight Cruise Off (Experimental)".
+
+- EyeSight gets every `CruiseControl` message with only `Cruise_Activated` (bit 49) cleared, and the parity bit (bit 8) corrected. All 1.53 million logged messages follow that parity.
+- The set speed comes from the car (`Saved_Speed` in 0x360), because EyeSight has none with cruise off. The car counts the presses itself: while openpilot showed another number on the dash, it stayed on EyeSight's 99.4% of the time.
+- The dash gets the real cruise state from openpilot. It won't show EyeSight's lead car.
+- EyeSight's cancel request is always masked. With cruise off it often sets it, which could end cruise just as it starts.
+- EyeSight braking is always treated as a collision event, because it does no cruise braking in that state.
+- The panda only accepts a copy of one of the car's last five messages with that bit cleared.
+- With the toggle off, everything sent is the same as before in 14 public log segments. With it on, all 41,992 copies match the car's messages apart from those two bits.
 
 How to test it without risking a takeover:
 
-1. Parked, then at low speed in an empty lot: send the changed copy. Pass: no fault, and the request stays at 1818.
-2. **Simulate the loss.** Stop changing the copy, but keep openpilot running and EyeSight's gas blocked. The log then shows what EyeSight would have asked for, without the car getting it.
+1. **Fault check**, in an empty lot at up to 25 mph. Until it has passed, assume that emergency braking may be off.
+   1. Parked: turn openpilot longitudinal and the toggle on, restart the car, turn cruise on with the main button, and wait a minute. No EyeSight warning.
+   2. SET at about 15 mph. openpilot takes over and the dash shows the set speed.
+   3. SET down to 5, then RES up to 25, one tap at a time. The number changes with each tap.
+   4. Hold a steady speed for a minute. Then cancel with the brake and engage again, three times.
+   5. On a quiet road, follow a car to a stop with a foot over the brake. The car holds, and pulls away again.
+
+   Pass: no EyeSight warning, and in the log its gas request stays at 1818 or less. On any warning: brake, turn the toggle off, restart the car.
+2. **Simulate the loss** (not built yet). Stop changing the copy, but keep openpilot running and EyeSight's gas blocked. The log then shows what EyeSight would have asked for, without the car getting it.
 3. Collision warnings with a soft target, as in [TEST_PLAN.md](TEST_PLAN.md).
 
 ### 4. The panda cancels cruise when openpilot stops
@@ -122,8 +139,8 @@ The comma's power, its CAN connection and the relay all run through one cable. A
 
 ## Recommendation
 
-1. Now: option 1, and no set speeds below 20 in traffic.
-2. Next: option 3, in the three steps above. If EyeSight stays off after the simulated loss, that solves it without hardware.
+1. Now: option 3, in the three steps above. If EyeSight stays off after the simulated loss, that solves it without hardware.
+2. In any case: option 1, and no set speeds below 20 in traffic until it is solved.
 3. If it switches itself back on or faults: option 5. Option 2 is the fallback for set speeds below 20 only.
 4. Option 4 is a useful addition for crashes in any case.
 

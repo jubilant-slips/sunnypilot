@@ -298,6 +298,10 @@ class TestKnownVehicleSettings(OpenpilotTestCase):
     assert "SubaruStopAndGo" in keys
     assert "SubaruStopAndGoManualParkingBrake" in keys
 
+  def test_subaru_has_eyesight_cruise_off(self, schema):
+    items = {i["key"]: i for i in _brand_items(schema["vehicle_settings"].get("subaru"))}
+    assert {"type": "offroad_only"} in items["SubaruEyeSightCruiseOff"]["enablement"]
+
 
 class TestItemCompleteness(OpenpilotTestCase):
   def _collect_all_items(self, schema):

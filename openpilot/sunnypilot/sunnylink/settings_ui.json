@@ -2241,6 +2241,21 @@
               "equals": true
             }
           ]
+        },
+        {
+          "key": "SubaruEyeSightCruiseOff",
+          "widget": "toggle",
+          "title": "Keep EyeSight Cruise Off, pre-Global Only (Experimental)",
+          "enablement": [
+            {
+              "type": "offroad_only"
+            },
+            {
+              "type": "capability",
+              "field": "has_longitudinal_control",
+              "equals": true
+            }
+          ]
         }
       ]
     },

@@ -15,19 +15,24 @@ class SubaruSettings(BrandSettings):
   def __init__(self):
     super().__init__()
     self.has_stop_and_go = False
+    self.is_preglobal = False
 
     self.stop_and_go_toggle = toggle_item_sp(tr("Stop and Go (Beta)"), "", param="SubaruStopAndGo", callback=self._on_toggle_changed)
 
     self.stop_and_go_manual_parking_brake_toggle = toggle_item_sp(tr("Stop and Go for Manual Parking Brake (Beta)"), "",
                                                                   param="SubaruStopAndGoManualParkingBrake", callback=self._on_toggle_changed)
 
-    self.items = [self.stop_and_go_toggle, self.stop_and_go_manual_parking_brake_toggle]
+    self.eyesight_cruise_off_toggle = toggle_item_sp(tr("Keep EyeSight Cruise Off (Experimental)"), "", param="SubaruEyeSightCruiseOff",
+                                                     callback=self._on_toggle_changed)
+
+    self.items = [self.stop_and_go_toggle, self.stop_and_go_manual_parking_brake_toggle, self.eyesight_cruise_off_toggle]
 
   def _on_toggle_changed(self, _):
     self.update_settings()
 
-  def stop_and_go_disabled_msg(self):
-    if not self.has_stop_and_go:
+  @staticmethod
+  def disabled_msg(available: bool) -> str:
+    if not available:
       return tr("This feature is currently not available on this platform.")
     elif not ui_state.is_offroad():
       return tr("Enable \"Always Offroad\" in Device panel, or turn vehicle off to toggle.")
@@ -39,16 +44,22 @@ class SubaruSettings(BrandSettings):
       platform = bundle.get("platform")
       config = CAR[platform].config
       self.has_stop_and_go = not (config.flags & (SubaruFlags.GLOBAL_GEN2 | SubaruFlags.HYBRID))
+      self.is_preglobal = bool(config.flags & SubaruFlags.PREGLOBAL)
     elif ui_state.CP is not None:
       self.has_stop_and_go = not (ui_state.CP.flags & (SubaruFlags.GLOBAL_GEN2 | SubaruFlags.HYBRID))
+      self.is_preglobal = bool(ui_state.CP.flags & SubaruFlags.PREGLOBAL)
 
-    disabled_msg = self.stop_and_go_disabled_msg()
+    has_eyesight_cruise_off = self.is_preglobal and ui_state.has_longitudinal_control
+    available = [self.has_stop_and_go, self.has_stop_and_go, has_eyesight_cruise_off]
     descriptions = [
       tr("Experimental feature to enable auto-resume during stop-and-go for certain supported Subaru platforms."),
       tr("Experimental feature to enable stop and go for Subaru Global models with manual handbrake. " +
-         "Models with electric parking brake should keep this disabled. Thanks to martinl for this implementation!")
+         "Models with electric parking brake should keep this disabled. Thanks to martinl for this implementation!"),
+      tr("With sunnypilot longitudinal control, tells EyeSight that cruise is off, so that it doesn't take over the speed " +
+         "if the comma loses power while driving. Not tested yet. EyeSight's emergency braking may turn off until the car is restarted."),
     ]
 
-    for toggle, desc in zip([self.stop_and_go_toggle, self.stop_and_go_manual_parking_brake_toggle], descriptions, strict=True):
-      toggle.action_item.set_enabled(self.has_stop_and_go and ui_state.is_offroad())
+    for toggle, desc, is_available in zip(self.items, descriptions, available, strict=True):
+      disabled_msg = self.disabled_msg(is_available)
+      toggle.action_item.set_enabled(is_available and ui_state.is_offroad())
       toggle.set_description(f"<b>{disabled_msg}</b><br><br>{desc}" if disabled_msg else desc)

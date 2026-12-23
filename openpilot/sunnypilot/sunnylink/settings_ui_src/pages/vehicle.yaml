@@ -47,6 +47,14 @@ sections:
     - type: capability
       field: has_stop_and_go
       equals: true
+  - key: SubaruEyeSightCruiseOff
+    widget: toggle
+    title: Keep EyeSight Cruise Off, pre-Global Only (Experimental)
+    enablement:
+    - $ref: '#/macros/offroad'
+    - type: capability
+      field: has_longitudinal_control
+      equals: true
 - id: tesla
   title: Tesla Settings
   description: ''
