@@ -5,7 +5,8 @@ Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-s
 | Version | opendbc | State |
 | --- | --- | --- |
 | 1 | `4e24ec18` | Driven 2026-12-22. RES jumps from 15 to 25. **Don't use its low speeds in traffic** |
-| 2 | `70218837` | On this branch since 2026-12-23, to be driven with the test plan below. **Not driven yet** |
+| 2 | `70218837` | Driven 2026-12-22, drives 2 and 3. Every step is right, but the set speed can jump for 0.16 s when cruise is turned on with SET |
+| 2.1 | `cfd87616` | On this branch since 2026-12-23. Version 2 with that jump fixed. **Not driven yet** |
 
 ## Drive 1: `00000053--88629a7a78`, version 1
 
@@ -18,6 +19,18 @@ Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-s
 - Not covered: a steady 10 or 5 mph.
 
 **Why:** the wheel buttons go to EyeSight first. In all 627 logged presses of SET and RES, its `ES_Distance.Cruise_Button` came about 50 ms before `CruiseControl`. RES can't be hidden from it.
+
+## Drives 2 and 3: `00000054--47982f64d0` and `00000055--43417bdc38`, version 2
+
+- No EyeSight, cruise or steering fault. All 12 times cruise turned off, the driver was braking.
+- Every tap and hold gave the right step, up and down.
+- **The dash shows openpilot's set speed**, down to 5 (seen by the driver).
+- With nothing to slow for, it held 20.0 to 20.1 mph at 20, and 14.5 to 15.5 at 15.
+- At a set speed of 12 it slowed to 6.6 mph with no car detected ahead. That was experimental mode, not the set speed.
+- **Bug, fixed in 2.1:** turning cruise on with SET at 22 mph, the set speed went from 20 to 35 for 0.16 s and then to 22. openpilot went back to EyeSight's set speed before EyeSight had updated it. It also happened once in drive 2 (30, 35, 22).
+- Not covered: a steady 10 or 5 mph. At those set speeds the car was still slowing down most of the time (15 s at 10, 21 s at 5).
+
+Replayed over all 502 logged segments, version 2 would have jumped 19 times and 2.1 never does. Nothing else differs. 2.1 shows the current speed until EyeSight updates, which can be a few mph off for a moment.
 
 ## Version 2
 
@@ -37,7 +50,6 @@ Replayed through version 2, every logged tap gives the right step, and all 86 ti
 
 ### Not known until it's driven
 
-- Whether the dash takes its set speed from this message, and shows numbers below 20.
 - Whether anything else in the car uses it.
 
 ## If the comma dies
@@ -69,6 +81,8 @@ Against it:
 The cancel request was set 100% of the time with the driver braking while moving. Faking the brake pedal to get it is ruled out: it would give the emergency braking false information.
 
 ## Test plan for version 2
+
+Still to do with 2.1: step 5, and turning cruise on with SET at 20 mph or more after using RES from a low speed, which should go straight to the current speed.
 
 Hands on the wheel and foot over the brake throughout. Steps 3 to 5 need an empty, flat, straight road or a large empty lot, in daylight, with nobody behind or ahead.
 
