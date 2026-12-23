@@ -113,6 +113,7 @@ def initialize_params(params) -> list[dict[str, Any]]:
   # subaru
   keys.extend([
     "SubaruEyeSightCruiseOff",
+    "SubaruEyeSightSeatbeltOff",
     "SubaruStopAndGo",
     "SubaruStopAndGoManualParkingBrake",
   ])

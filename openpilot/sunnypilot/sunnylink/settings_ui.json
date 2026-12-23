@@ -2256,6 +2256,26 @@
               "equals": true
             }
           ]
+        },
+        {
+          "key": "SubaruEyeSightSeatbeltOff",
+          "widget": "toggle",
+          "title": "EyeSight Seat Belt Test, pre-Global Only (Experimental)",
+          "enablement": [
+            {
+              "type": "offroad_only"
+            },
+            {
+              "type": "capability",
+              "field": "has_longitudinal_control",
+              "equals": true
+            },
+            {
+              "type": "param",
+              "key": "SubaruEyeSightCruiseOff",
+              "equals": true
+            }
+          ]
         }
       ]
     },

@@ -55,6 +55,17 @@ sections:
     - type: capability
       field: has_longitudinal_control
       equals: true
+  - key: SubaruEyeSightSeatbeltOff
+    widget: toggle
+    title: EyeSight Seat Belt Test, pre-Global Only (Experimental)
+    enablement:
+    - $ref: '#/macros/offroad'
+    - type: capability
+      field: has_longitudinal_control
+      equals: true
+    - type: param
+      key: SubaruEyeSightCruiseOff
+      equals: true
 - id: tesla
   title: Tesla Settings
   description: ''

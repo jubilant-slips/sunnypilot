@@ -120,7 +120,7 @@ For it:
 
 Still open: longer drives, and a collision warning where cruise stays on until EyeSight brakes.
 
-**Idea, not built: let EyeSight cancel cruise itself.** From all logs so far:
+**Built as a test, not driven yet: let EyeSight cancel cruise itself.** opendbc `814b7f86`, with its own toggle that is off by default: "EyeSight Seat Belt Test (Experimental)". It needs the option 3 toggle. From all logs so far:
 
 - EyeSight has a cancel request in ES_Distance (0x161 bit 18). openpilot masks it. After a loss it would reach the car directly.
 - One message with it was enough: cruise ended within 30 ms in all 32 cases where one was sent to the car.
@@ -130,9 +130,22 @@ Still open: longer drives, and a collision warning where cruise stays on until E
 
 The candidate is the driver's seat belt (0x282 bit 40, every 100 ms), in EyeSight's copy only. Faking the brake or the gear is ruled out, emergency braking most likely depends on them. The main switch doesn't work: EyeSight stops asking when it's ready, also with the switch off.
 
-- Evidence for the belt is thin: stopped in D with the brake on, EyeSight asked for a cancel in 27% of readings with the belt on and in all 86 (about 4 s) with it off. The DBC notes an EyeSight message for a disengagement by seat belt.
-- Unknown: whether the belt changes emergency braking or gives a warning. If it weakens emergency braking, this idea is out.
-- Most of it can be tested without unplugging: the log shows whether EyeSight asks to cancel the whole time.
+- The belt works by itself: in 9 drives the driver buckled up while driving at 5 to 20 mph without the brake, after EyeSight's startup. EyeSight asked for a cancel until then, and stopped with one of its next messages, 20 to 61 ms later.
+- Only while cruise is on, EyeSight's copy says unbuckled. The rest of the car gets the real belt.
+- The panda only accepts a copy of one of the car's last two messages, with the belt unchanged or unbuckled, never buckled when it isn't.
+- **It won't work every time.** EyeSight reacts to the belt within 10 to 20 ms. With the logged message timing, in 10 to 18% of losses it would see the real belt before it sends its next message. Then it is as without this: up to openpilot's set speed or 20.
+- A driver's door that seems open could close that gap, because that message (0x374) only comes once a second. Not built, no evidence in the logs that EyeSight reacts to it.
+- Unknown: whether EyeSight also asks for a cancel when cruise turns on at the same moment, whether it shows a warning, and whether the belt changes emergency braking. If it weakens emergency braking, this idea is out.
+
+Replayed over 14 public log segments: every copy matches the car's message apart from the belt, the panda refuses none except where the old code is refused too, and with the toggle off everything is the same as before.
+
+First test, in an empty lot, belt on and the cable left in:
+
+1. Turn on both toggles. Drive with cruise on for about 5 minutes: 5 to 25 mph, some SET and RES presses, and two stops with cruise on.
+2. Cancel with the brake and engage again a few times.
+3. Turn the seat belt test off again before driving on the road.
+
+Pass: no EyeSight warning, cruise only goes off when the driver wants it, and in the log EyeSight asks for a cancel (0x161 bit 18) in every message while cruise is on.
 
 ### 4. The panda cancels cruise when openpilot stops
 
