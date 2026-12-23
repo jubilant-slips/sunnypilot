@@ -192,7 +192,26 @@ Replayed over 14 public log segments: all 755 copies are right, the panda refuse
 - This is one case. EyeSight also skips or delays warnings with the real doors: 44 of 64 similar approaches had none. But the safeguard can't help here: neither EyeSight nor openpilot saw a risk, so the door stayed open. The seat belt has the same open question.
 - It can't be shown to be safe without many real near-collisions, so it isn't a solution to propose.
 
-**The fault was a bug in openpilot longitudinal, not the door.** When the driver brakes before EyeSight's warning, EyeSight only sets `PCB_Full` and `PCB_Full_2` (0x160 bits 18 and 25), with no warning and no pressure. openpilot didn't count that as a collision event and kept it from the car, 11 of 11 messages. In the only other two events with these bits, they came with the warning, reached the car, and there was no fault. After a fault, emergency braking is off until the next start. It happens with every toggle off too. Fixed in opendbc `42a88c02`: they now reach the car. That this prevents the fault is likely but not driven yet.
+**The fault was a bug in openpilot longitudinal, not the door.** When the driver brakes before EyeSight's warning, EyeSight only sets `PCB_Full` and `PCB_Full_2` (0x160 bits 18 and 25), with no warning and no pressure. openpilot didn't count that as a collision event and kept it from the car, 11 of 11 messages. In the only other two events with these bits, they came with the warning, reached the car, and there was no fault. After a fault, emergency braking is off until the next start. It happens with every toggle off too. Fixed in opendbc `42a88c02`: they now reach the car. See the next drive.
+
+**Second version again, with the braking fix, driven on 2026-12-23** (sunnypilot `751724cd`, logs `0000007f` to `00000081`): 1.5 miles, 4.9 minutes with cruise on, up to 30 mph.
+
+- No EyeSight fault. Its cancel request never got to the car while cruise was on.
+- `0000007f--4f3d190d5b` stops at 15 mph with cruise on, openpilot at 15, the car and EyeSight at 20. The gas requests were almost the same (2072 and 2123). What the car did isn't noted. Cruise was off in the next log.
+- Three more approaches to the garage door, all with the real door and belt signals. EyeSight warned every time, also with cruise on:
+
+| | 1 | 2 | 3 |
+| --- | --- | --- | --- |
+| Cruise | Off | Off | On |
+| Speed when the warning came | 6.5 mph | 6.4 mph | 5.7 mph |
+| Gas pedal released, after the warning | 0.3 s | 0.8 s | Just before it |
+| Driver braked, after the warning | 0.6 s | 1.1 s | 0.1 s |
+| Light pre-charge | Yes | Yes | Yes |
+| EyeSight's own braking stage | No | No | No |
+| Full braking request while the driver braked | **Yes, 12 of 12 messages reached the car** | No | No |
+
+- In 1 the car answered the full braking request (0x0D3 bit 43), as in the two earlier events without a fault. In the event with the fault it never got the request and never answered. So the request getting through works. But this time the warning was there too, so the code before the fix would have passed it on as well. The request without a warning hasn't come up again.
+- That EyeSight didn't brake by itself is normal here: the driver braked first. In the 11 logged events with a braking stage that started with a warning, it came 0.1 to 1.1 s after the warning. Subaru's manual (MSA5M1914A, pages 22 and 23) says that it brakes just before a collision that can't be avoided, that it may leave the braking to a driver who brakes, and that walls and doors are not likely to be detected.
 
 X-MODE is also found, on and off three times in `0000007c`: 0x282 bit 43 and 0x144 bit 59, among others. Not tried, it has the same open question about warnings.
 
