@@ -1,6 +1,6 @@
 # Set speeds below 20 mph, 2019 Outback 2.5i
 
-**Proposed 2026-12-23, not agreed yet, not driven yet.** Agree on the test plan below before installing.
+**Test plan agreed 2026-12-23. Not driven yet.**
 
 Build: sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-speed` (`4e24ec18`). That is PR 2 (sunnypilot/opendbc#624) with one commit on top, plus the torque tune from sunnypilot/opendbc#625.
 
