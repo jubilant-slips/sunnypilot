@@ -55,6 +55,19 @@ sections:
     - type: capability
       field: has_longitudinal_control
       equals: true
+  - key: SubaruLowSetSpeed
+    widget: toggle
+    title: Set Speeds Below 20 mph, pre-Global Only (Experimental)
+    description: Needs "Keep EyeSight Cruise Off". If the comma loses power, the car speeds up to 20 mph, so brake straight
+      away. Use it only on an empty road with a foot over the brake.
+    enablement:
+    - $ref: '#/macros/offroad'
+    - type: capability
+      field: has_longitudinal_control
+      equals: true
+    - type: param
+      key: SubaruEyeSightCruiseOff
+      equals: true
 - id: tesla
   title: Tesla Settings
   description: ''

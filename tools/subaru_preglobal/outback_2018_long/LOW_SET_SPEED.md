@@ -10,19 +10,22 @@ Sunnypilot `claude/busy-allen-wxjsdp` (versions 1 to 2.4: `claude/elegant-hamilt
 | 2.2 | `66cc5ebb` | Driven 2026-12-23, drives 5 and 6. Version 2.1 with a steadier 5 mph. Passed, but not yet at a steady 5 mph uphill |
 | 2.3 | `b0e0c317` | Driven 2026-12-23, drive 7. Version 2.2, and SET takes the current speed with the gas pressed. Passed, but not just after releasing the gas |
 | 2.4 | `e7328f59` | Driven 2026-12-23, drive 8. Passed. Version 2.3, and SET also takes the current speed up to 1 s after releasing the gas. Set speeds below 20 only for cars set to mph |
-| 3 | `d969439d` | **Not driven yet.** On sunnypilot `claude/busy-allen-wxjsdp`. Set speeds below 20 need "Keep EyeSight Cruise Off". With it on, the same messages as the last build driven (`e236748f`) in replayed drives |
+| 3 | `b2ff3955` | **Not driven yet.** On sunnypilot `claude/busy-allen-wxjsdp`. Set speeds below 20 have their own setting, which needs "Keep EyeSight Cruise Off". With both on, the same messages as the last build driven (`e236748f`) in replayed drives |
 
 ## Drive plan for version 3
 
-One build with the code of all the pull requests: 623, 624, 625, and [#2](https://github.com/jubilant-slips/opendbc/pull/2) and [#1](https://github.com/jubilant-slips/opendbc/pull/1) in the opendbc fork. Two drives, so that each has its own route. The setting can only be changed with the car off.
+One build with the code of all the pull requests: 623, 624, 625, and [#2](https://github.com/jubilant-slips/opendbc/pull/2) and [#1](https://github.com/jubilant-slips/opendbc/pull/1) in the opendbc fork. Three drives, so that each has its own route. The settings are under Vehicle and can only be changed with the car off:
+
+- **Cruise off:** "Keep EyeSight Cruise Off"
+- **Low speeds:** "Set Speeds Below 20 mph"
 
 **Before driving:** let it finish building, check that alpha longitudinal is on, and that the comma's cable is firmly seated.
 
-| Drive | Setting | What to do | Pass |
-| --- | --- | --- | --- |
-| A, for 623 to 625 | Off | About 20 minutes on usual roads, set speed 25 or more, with stops and pull-aways as they come. Tap SET down as far as it goes. Turn cruise off once with the CRUISE button | **Stops at 20.** No fault, dash and comma show the same speed |
-| B, for #2 | On | The same, about 20 minutes | No fault, cruise never turns itself off, dash and comma show the same speed |
-| B, for #1 | On | Then on an empty, straight road, foot over the brake: from 30 tap SET down to 5 and RES back to 30. Hold 10 for a minute and 5 for a minute | Every tap is 5, steady speed |
+| Drive | Cruise off | Low speeds | What to do | Pass |
+| --- | --- | --- | --- | --- |
+| A, for 623 to 625 | Off | Off | About 20 minutes on usual roads, set speed 25 or more, with stops and pull-aways as they come. Tap SET down as far as it goes. Turn cruise off once with the CRUISE button | **Stops at 20.** No fault, dash and comma show the same speed |
+| B, for #2 | On | Off | The same | **Stops at 20.** No fault, cruise never turns itself off, dash and comma show the same speed |
+| C, for #1 | On | On | On an empty, straight road, foot over the brake: from 30 tap SET down to 5 and RES back to 30. Hold 10 for a minute and 5 for a minute | Every tap is 5, steady speed |
 
 **Stop if** there is any fault or new warning light, the dash and the comma disagree, the car surges or brakes when it shouldn't, or cruise turns itself off.
 

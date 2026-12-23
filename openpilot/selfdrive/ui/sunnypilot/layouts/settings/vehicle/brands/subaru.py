@@ -25,7 +25,11 @@ class SubaruSettings(BrandSettings):
     self.eyesight_cruise_off_toggle = toggle_item_sp(tr("Keep EyeSight Cruise Off (Experimental)"), "", param="SubaruEyeSightCruiseOff",
                                                      callback=self._on_toggle_changed)
 
-    self.items = [self.stop_and_go_toggle, self.stop_and_go_manual_parking_brake_toggle, self.eyesight_cruise_off_toggle]
+    self.low_set_speed_toggle = toggle_item_sp(tr("Set Speeds Below 20 mph (Experimental)"), "", param="SubaruLowSetSpeed",
+                                               callback=self._on_toggle_changed)
+
+    self.items = [self.stop_and_go_toggle, self.stop_and_go_manual_parking_brake_toggle, self.eyesight_cruise_off_toggle,
+                  self.low_set_speed_toggle]
 
   def _on_toggle_changed(self, _):
     self.update_settings()
@@ -50,17 +54,23 @@ class SubaruSettings(BrandSettings):
       self.is_preglobal = bool(ui_state.CP.flags & SubaruFlags.PREGLOBAL)
 
     has_eyesight_cruise_off = self.is_preglobal and ui_state.has_longitudinal_control
-    available = [self.has_stop_and_go, self.has_stop_and_go, has_eyesight_cruise_off]
+    has_low_set_speed = has_eyesight_cruise_off and self.eyesight_cruise_off_toggle.action_item.get_state()
+    available = [self.has_stop_and_go, self.has_stop_and_go, has_eyesight_cruise_off, has_low_set_speed]
     descriptions = [
       tr("Experimental feature to enable auto-resume during stop-and-go for certain supported Subaru platforms."),
       tr("Experimental feature to enable stop and go for Subaru Global models with manual handbrake. " +
          "Models with electric parking brake should keep this disabled. Thanks to martinl for this implementation!"),
       tr("With sunnypilot longitudinal control, tells EyeSight that cruise is off, so that it asks for less gas " +
          "if the comma loses power while driving. EyeSight still turns cruise on by itself then, and can speed up to the car's set speed. " +
-         "Set speeds below 20 mph only work with this on."),
+         "If the comma goes dark, brake straight away."),
+      tr("Lets the set speed go down to 5 mph, only on cars set to mph. Needs \"Keep EyeSight Cruise Off\". " +
+         "If the comma loses power, the car speeds up to 20 mph: brake straight away. " +
+         "Use it only on an empty road with a foot over the brake."),
     ]
 
     for toggle, desc, is_available in zip(self.items, descriptions, available, strict=True):
       disabled_msg = self.disabled_msg(is_available)
+      if toggle is self.low_set_speed_toggle and has_eyesight_cruise_off and not has_low_set_speed:
+        disabled_msg = tr("Turn on \"Keep EyeSight Cruise Off\" first.")
       toggle.action_item.set_enabled(is_available and ui_state.is_offroad())
       toggle.set_description(f"<b>{disabled_msg}</b><br><br>{desc}" if disabled_msg else desc)

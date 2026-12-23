@@ -302,6 +302,11 @@ class TestKnownVehicleSettings(OpenpilotTestCase):
     items = {i["key"]: i for i in _brand_items(schema["vehicle_settings"].get("subaru"))}
     assert {"type": "offroad_only"} in items["SubaruEyeSightCruiseOff"]["enablement"]
 
+  def test_subaru_low_set_speed_needs_eyesight_cruise_off(self, schema):
+    items = {i["key"]: i for i in _brand_items(schema["vehicle_settings"].get("subaru"))}
+    assert {"type": "offroad_only"} in items["SubaruLowSetSpeed"]["enablement"]
+    assert {"type": "param", "key": "SubaruEyeSightCruiseOff", "equals": True} in items["SubaruLowSetSpeed"]["enablement"]
+
 
 class TestItemCompleteness(OpenpilotTestCase):
   def _collect_all_items(self, schema):
