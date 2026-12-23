@@ -211,7 +211,7 @@ Replayed over 14 public log segments: all 755 copies are right, the panda refuse
 | Full braking request while the driver braked | **Yes, 12 of 12 messages reached the car** | No | No |
 
 - In 1 the car answered the full braking request (0x0D3 bit 43), as in the two earlier events without a fault. In the event with the fault it never got the request and never answered. So the request getting through works. But this time the warning was there too, so the code before the fix would have passed it on as well. The request without a warning hasn't come up again.
-- That EyeSight didn't brake by itself is normal here: the driver braked first. In the 11 logged events with a braking stage that started with a warning, it came 0.1 to 1.1 s after the warning. Subaru's manual (MSA5M1914A, pages 22 and 23) says that it brakes just before a collision that can't be avoided, that it may leave the braking to a driver who brakes, and that walls and doors are not likely to be detected.
+- That EyeSight didn't brake by itself is normal here: the driver braked first. In the 10 logged events with a braking stage that started with a warning, it came 0.1 to 1.1 s after the warning. Subaru's manual (MSA5M1914A, pages 22 and 23) says that it brakes just before a collision that can't be avoided, that it may leave the braking to a driver who brakes, and that walls and doors are not likely to be detected.
 
 X-MODE is also found, on and off three times in `0000007c`: 0x282 bit 43 and 0x144 bit 59, among others. Not tried, it has the same open question about warnings.
 
