@@ -6,14 +6,15 @@ Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-s
 | --- | --- | --- |
 | 1 | `4e24ec18` | Driven 2026-12-22. RES jumps from 15 to 25. **Don't use its low speeds in traffic** |
 | 2 | `70218837` | Driven 2026-12-22, drives 2 and 3. Every step is right, but the set speed can jump for 0.16 s when cruise is turned on with SET |
-| 2.1 | `cfd87616` | On this branch since 2026-12-23. Version 2 with that jump fixed. **Not driven yet** |
+| 2.1 | `cfd87616` | Driven 2026-12-23, drive 4. Version 2 with that jump fixed. Passed, but swings between 4 and 7 mph at a set speed of 5 |
+| 2.2 | `66cc5ebb` | On this branch since 2026-12-23. Version 2.1 with a steadier 5 mph. **Not driven yet** |
 
 ## Drive 1: `00000053--88629a7a78`, version 1
 
 - No EyeSight, cruise or steering fault.
 - With the set speed at 15 or lower, cruise stayed on for up to 82 seconds with no car ahead.
 - With nothing to slow for, it held 14.5 to 15.3 mph for 18 seconds at 15.
-- It slowed to 5 to 7 mph several times at a set speed of 13 or 15. That was openpilot's vision (experimental mode), not the set speed.
+- It slowed to 5 to 7 mph several times at a set speed of 13 or 15. That was openpilot's driving model, which is always active, not the set speed.
 - **Failed step 3:** RES at 5, 10 and 15 went to 25, though the button was hidden in `CruiseControl`.
 - At 79.5 s one tap of SET went from 25 to 15.
 - Not covered: a steady 10 or 5 mph.
@@ -26,11 +27,23 @@ Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-s
 - Every tap and hold gave the right step, up and down.
 - **The dash shows openpilot's set speed**, down to 5 (seen by the driver).
 - With nothing to slow for, it held 20.0 to 20.1 mph at 20, and 14.5 to 15.5 at 15.
-- At a set speed of 12 it slowed to 6.6 mph with no car detected ahead. That was experimental mode, not the set speed.
+- At a set speed of 12 it slowed to 6.6 mph with no car detected ahead. That was the driving model, not the set speed.
 - **Bug, fixed in 2.1:** turning cruise on with SET at 22 mph, the set speed went from 20 to 35 for 0.16 s and then to 22. openpilot went back to EyeSight's set speed before EyeSight had updated it. It also happened once in drive 2 (30, 35, 22).
 - Not covered: a steady 10 or 5 mph. At those set speeds the car was still slowing down most of the time (15 s at 10, 21 s at 5).
 
 Replayed over all 502 logged segments, version 2 would have jumped 19 times and 2.1 never does. Nothing else differs. 2.1 shows the current speed until EyeSight updates, which can be a few mph off for a moment.
+
+## Drive 4: `00000059--c536620e25`, version 2.1
+
+- No EyeSight, cruise or steering fault.
+- The CRUISE button at a set speed of 15 turned cruise off in 0.07 s, and RES went back to 15. The brake turned it off every time.
+- Turning cruise on with SET went straight from 25 to 20 while EyeSight's own set speed was 40. No jump.
+- At 10 it mostly held 9.3 to 10.7 mph, for 2 minutes in total.
+- **At 5 it swung between 3.6 and 6.6 mph**, 4.9 on average, for 62 s.
+
+**Why it swung:** below 3 m/s (6.7 mph) the throttle was held back after any deceleration until openpilot asked for more than 0.35 m/s² (`DECEL_REQ_OFF`). Holding 5 mph takes smaller requests, so the car slowed to 4 mph, and then the throttle jumped by about 800. All four jumps came at that limit.
+
+**Fixed in 2.2:** the throttle is only held back below 2 m/s (4.5 mph), one line in `longitudinal.py`. The output differs only between about 2 and 7 mph and for requests from -0.1 to +0.3 m/s². In a simple simulation the swing goes from 3.6 to 5.8 mph at worst, to 4.7 to 5.2. This is the controller from PR 624, changed only here.
 
 ## Version 2
 
@@ -82,7 +95,22 @@ The cancel request was set 100% of the time with the driver braking while moving
 
 ## Test plan for version 2
 
-Still to do with 2.1: step 5, and turning cruise on with SET at 20 mph or more after using RES from a low speed, which should go straight to the current speed.
+Steps 1 to 5 have passed with 2.1, except for how steady 5 mph is.
+
+### Version 2.2
+
+Foot over the brake, on an empty road.
+
+| Step | What to do | Pass |
+| --- | --- | --- |
+| 1 | Hold 5 mph for 2 minutes | Close to 5, without the slow swing |
+| 2 | Hold RES from 5, let go at 7, and hold that for a minute | Steady |
+| 3 | Set speed from 10 to 5 and back, three times | Smooth, no surge |
+| 4 | Stop behind a car, only if it happens in normal driving | Stops and pulls away as before |
+
+**Stop if** the car surges, creeps toward a car ahead, or is slower to stop.
+
+### Version 2
 
 Hands on the wheel and foot over the brake throughout. Steps 3 to 5 need an empty, flat, straight road or a large empty lot, in daylight, with nobody behind or ahead.
 
