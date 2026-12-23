@@ -1,3 +1,95 @@
+# Test branch: openpilot speed control for the 2019 Subaru Outback 2.5i
+
+sunnypilot with openpilot longitudinal control for a pre-global Subaru, while EyeSight's emergency braking stays on.
+
+> [!CAUTION]
+> **Not ready for others yet.** This exact version has not been driven. Please don't install it until this note is gone.
+
+> [!WARNING]
+> **If the comma goes dark while cruise is on, brake straight away.** EyeSight takes over and speeds up to its own set speed. Braking turns cruise off. Check that the comma's cable is firmly seated before every drive, and never unplug it while driving.
+
+## Is it for my car?
+
+| Car | What you get |
+| --- | --- |
+| 2019 Outback 2.5i with engine firmware `\xc4"@0\x07` | Everything below |
+| Other 2018-19 Outbacks | Only a new steering tune |
+| Any other car | Nothing from this branch. Use normal sunnypilot |
+
+It needs a comma 3X or comma four. It has only been developed on one car.
+
+## Install
+
+1. Park, with Wi-Fi. Go to **Settings > Software > Uninstall**.
+2. On the setup screen, choose **Custom Software** and enter:
+
+   ```
+   install.sunnypilot.ai/fork/jubilant-slips/subaru-preglobal-test
+   ```
+
+3. Stay parked until it has finished building. The first start can take a while.
+
+To go back, uninstall and install your usual version.
+
+<details>
+<summary>If that address doesn't work: install over SSH</summary>
+
+This needs sunnypilot or openpilot already installed, with SSH turned on. Run these on the comma, one at a time, and stop if one fails:
+
+```bash
+export GIT_LFS_SKIP_SMUDGE=1
+```
+
+```bash
+cd /data && git -c submodule.tinygrad.update=none clone --depth=1 --recurse-submodules -b subaru-preglobal-test https://github.com/jubilant-slips/sunnypilot.git tmppilot
+```
+
+```bash
+cd /data/tmppilot && git -c 'remote.origin.fetch=^refs/heads/*' submodule update --init --depth 1 -- tinygrad_repo && git submodule update --init && ./tools/lfs.sh pull
+```
+
+```bash
+cd /data && mv openpilot openpilot.backup && mv tmppilot openpilot && sudo reboot
+```
+
+</details>
+
+## Settings
+
+All are off by default and can only be changed with the car off.
+
+| Setting | Where | What it does |
+| --- | --- | --- |
+| Alpha longitudinal | Developer | openpilot controls speed instead of EyeSight. If it isn't there after the car has been started once, your engine isn't covered |
+| Keep EyeSight Cruise Off | Vehicle | **Recommended.** EyeSight asks for less gas if the comma loses power. It limits the problem, it doesn't solve it |
+| Set Speeds Below 20 mph | Vehicle | Set speeds down to 5 mph. **Leave it off,** unless you are on an empty road with a foot over the brake |
+
+The comma four has no Vehicle page. There, these two are in sunnylink.
+
+## First drive
+
+1. Start with 20 minutes on roads you know, with a set speed of 25 mph or more.
+2. Check that braking and the cancel button turn cruise off.
+3. **Stop using it if** there is any fault or new warning light, the car surges or brakes when it shouldn't, cruise turns itself off, or the dash and the comma show different set speeds.
+
+Don't drive at anything to test emergency braking.
+
+## The code
+
+| Part | Pull request |
+| --- | --- |
+| Safety | [sunnypilot/opendbc#623](https://github.com/sunnypilot/opendbc/pull/623) |
+| Speed control | [sunnypilot/opendbc#624](https://github.com/sunnypilot/opendbc/pull/624) |
+| Steering tune | [sunnypilot/opendbc#625](https://github.com/sunnypilot/opendbc/pull/625) |
+| Keep EyeSight Cruise Off | [jubilant-slips/opendbc#2](https://github.com/jubilant-slips/opendbc/pull/2) |
+| Set Speeds Below 20 mph | [jubilant-slips/opendbc#1](https://github.com/jubilant-slips/opendbc/pull/1) |
+
+Based on work by mpurnell1 and nathanakalish. This is a personal test branch, not an official sunnypilot release.
+
+---
+
+The rest of this page is sunnypilot's own README.
+
 ![](https://user-images.githubusercontent.com/47793918/233812617-beab2e71-57b9-479e-8bff-c3931347ca40.png)
 
 ## 🌞 What is sunnypilot?
