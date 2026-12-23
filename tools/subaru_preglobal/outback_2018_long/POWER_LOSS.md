@@ -10,9 +10,9 @@ openpilot controls the speed by replacing EyeSight's gas and brake messages. Eye
 
 The fix has to leave cruise off, or at least not speed the car up, and keep EyeSight's emergency braking working.
 
-## It has already happened
+## Two deliberate tests
 
-In 6.6 hours of logged driving, two logs stop with cruise on, right after each other, on version 2.1. Each time the next log starts 20 to 25 s later, after a boot.
+On 2026-12-23, on version 2.1, the driver unplugged the comma twice while driving with cruise on, to see what happens. Each log stops there, and the next one starts 20 to 25 s later, after a boot. So EyeSight taking over is a tested result, not a theory.
 
 | Log that stops | Speed | openpilot's set speed | EyeSight's set speed | openpilot's gas | EyeSight's gas request |
 | --- | --- | --- | --- | --- | --- |
@@ -20,9 +20,10 @@ In 6.6 hours of logged driving, two logs stop with cruise on, right after each o
 | `0000005b--b6b70f31f2` | 22 mph | 25 | 25 | 2168 | 3156 |
 
 - Reported from the first one: the car started accelerating toward 30. The seconds after the loss are in no log.
-- Supply voltage was normal (13.4 to 13.7 V) up to the last reading, and no panda fault was logged. That fits a loose cable, but doesn't prove it.
+- There was no warning in the logs: supply voltage was normal (13.4 to 13.7 V) up to the last reading.
+- No unplanned loss with cruise on is in the 6.6 hours of logged driving.
 - EyeSight had no fault in the next log, and cruise was off by then.
-- An earlier log, `0000000b--1da5c56ab3`, also stops while driving, with cruise off. EyeSight had a fault in the log after it.
+- An earlier log, `0000000b--1da5c56ab3`, also stops while driving, with cruise off. EyeSight had a fault in the log after it. Why that one stopped is not noted.
 
 ## How big it is
 
@@ -47,7 +48,7 @@ The highest request was 9307, at set speeds of 45 to 55. So this comes with open
 
 | # | Option | Crash | Power loss | Main cost or risk |
 | --- | --- | --- | --- | --- |
-| 1 | Find the cause, and warn after it happens | Fewer | Fewer | Doesn't change what the car does |
+| 1 | Secure the cable, and warn after it happens | Fewer | Fewer | Doesn't change what the car does |
 | 2 | Keep EyeSight at 20 while openpilot is below 20 | Partly | Partly | RES below 20 goes to 25. Nothing changes above 20 |
 | 3 | **Tell EyeSight that cruise is off** | Likely | Likely, to be tested | Could make EyeSight fault, which turns off emergency braking |
 | 4 | The panda cancels cruise when openpilot stops | Yes | No | Change to panda firmware |
@@ -56,9 +57,9 @@ The highest request was 9307, at set speeds of 45 to 55. So this comes with open
 | 7 | Turn EyeSight off | Likely | Unknown | No emergency braking for the whole drive |
 | 8 | Backup battery for the comma | No | Rarely | Doesn't help if the cable comes loose |
 
-### 1. Find the cause, and warn after it happens
+### 1. Secure the cable, and warn after it happens
 
-Check the cable and harness connectors, and fix the cable in place. After a boot, openpilot could see that the last log stopped with cruise on, show a warning, and keep openpilot longitudinal off until the driver confirms. Cheap, and worth doing whatever else is chosen.
+Fix the cable in place, so that it can't come out by accident. After a boot, openpilot could see that the last log stopped with cruise on, show a warning, and keep openpilot longitudinal off until the driver confirms. Cheap, and worth doing whatever else is chosen.
 
 ### 2. Keep EyeSight at 20 while openpilot is below 20
 
@@ -92,7 +93,7 @@ How to test it without risking a takeover:
 
 ### 4. The panda cancels cruise when openpilot stops
 
-When the heartbeat stops with openpilot in control, keep EyeSight blocked and send the message that openpilot already uses to cancel cruise. Only close the relay when cruise is off. It covers crashes, not the two losses above if they were the cable. Panda firmware today never sends messages by itself, so this may be hard to get accepted.
+When the heartbeat stops with openpilot in control, keep EyeSight blocked and send the message that openpilot already uses to cancel cruise. Only close the relay when cruise is off. It covers crashes, not an unplugged cable. Panda firmware today never sends messages by itself, so this may be hard to get accepted.
 
 ### 5. Small always-on board in the harness
 
