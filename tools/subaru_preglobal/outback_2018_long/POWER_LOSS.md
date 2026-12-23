@@ -2,7 +2,7 @@
 
 Assessment of 2026-12-23, for opendbc `subaru-preglobal-low-set-speed` at `e7328f59`. 2019 Outback 2.5i only.
 
-**Nothing here is solved yet.** Option 3 was driven on 2026-12-23. After an unplug EyeSight still switches cruise on by itself, but with the second version it only goes to 20, or openpilot's set speed if that is higher. With the third version, a test with the seat belt, cruise stayed off after four of four unplugs. The fourth, with a door, should miss less often but isn't driven yet. Until it is, brake straight away if the comma goes dark. **Never test it by unplugging the comma while driving.**
+**Nothing here is solved yet.** Option 3 was driven on 2026-12-23. After an unplug EyeSight still switches cruise on by itself, but with the second version it only goes to 20, or openpilot's set speed if that is higher. With the third version, a test with the seat belt, cruise stayed off after four of four unplugs. The fourth, with a door, also makes EyeSight ask to cancel, but EyeSight may have held back a collision warning because of it. So both are taken out again. Until this is solved, brake straight away if the comma goes dark. **Never test it by unplugging the comma while driving.**
 
 ## The problem
 
@@ -156,7 +156,7 @@ Replayed over 14 public log segments: every copy matches the car's message apart
 - Four out of four fits the estimate of 82 to 90%, but doesn't show that it always works.
 - Collision warnings at 1 to 4 mph in `0000007a`: warnings and a light pre-charge (20), no braking stage. Cruise was off, so EyeSight saw the real belt. They say nothing about braking with the belt told unbuckled.
 
-**Fourth version, a test, not driven yet: a door instead of the seat belt.** opendbc `2c930fb9`, with its own toggle that is off by default: "EyeSight Door Test (Experimental)". It needs the option 3 toggle. The seat belt code is removed, it's still in `814b7f86`.
+**Fourth version, a test: a door instead of the seat belt.** opendbc `2c930fb9`, with its own toggle. Taken out again after the drive below. The seat belt code is still in `814b7f86`.
 
 The car sends the seat belt 10 times a second, but the doors (0x374) only every 1.2 s (never longer in 13,225 gaps), and right away when something in it changes. So EyeSight keeps asking to cancel for longer after a loss. Estimated from the logged message timing, if EyeSight reacts within 10 to 30 ms and one message is enough, as with the seat belt:
 
@@ -175,15 +175,28 @@ The car sends the seat belt 10 times a second, but the doors (0x374) only every 
 
 Replayed over 14 public log segments: all 755 copies are right, the panda refuses none except in the two segments where it refuses everything with the old code too, and with the toggle off everything is the same as before.
 
-Test, in an empty lot, doors closed, belt on and the cable left in:
+**Driven on 2026-12-23** (sunnypilot `5c7d3228`, logs `0000007b` to `0000007d`), 5.2 minutes with cruise on, up to 35 mph:
 
-1. Both toggles on. Drive at 10 to 15 mph with cruise on for a few minutes, turn it off and on a few times.
-2. While parked with the engine on, turn X-MODE on and off three times, 5 s apart, to find its message.
-3. Check the logs for the cancel request, faults and warnings before anything else.
+- **It works as a cancel request.** While told that a door is open, EyeSight asked to cancel in 6058 of 6061 messages, starting 10 to 60 ms after it was told. The request never got to the car while cruise was on.
+- `0000007b--7e84b04f36` stops at 14 mph with cruise on, and EyeSight's last message asks to cancel. Whether that was an unplug and what the car did isn't noted.
+- **It may hold back collision warnings.** The driver drove toward a garage door twice, and braked both times:
 
-Only if EyeSight asks to cancel all the time: a few unplugs in the same lot at low speed.
+| | Cruise off, real doors | Cruise on, told that a door is open |
+| --- | --- | --- |
+| Speed | 8 mph | 7.5 mph |
+| EyeSight sees the object | Yes | Yes, for about 0.4 s |
+| Warning | 0.1 to 0.15 s later | **None** |
+| Braking by EyeSight | Light pre-charge only, the driver braked first | None before the driver braked |
+| After the driver braked | Normal | Asks for full braking 20 ms after getting the real doors back, then **faults** 0.55 s later |
 
-Still open: emergency braking with a door told open, how often it misses, longer drives, and other cars.
+- This is one case. EyeSight also skips or delays warnings with the real doors: 44 of 64 similar approaches had none. But the safeguard can't help here: neither EyeSight nor openpilot saw a risk, so the door stayed open. The seat belt has the same open question.
+- It can't be shown to be safe without many real near-collisions, so it isn't a solution to propose.
+
+**The fault was a bug in openpilot longitudinal, not the door.** When the driver brakes before EyeSight's warning, EyeSight only sets `PCB_Full` and `PCB_Full_2` (0x160 bits 18 and 25), with no warning and no pressure. openpilot didn't count that as a collision event and kept it from the car, 11 of 11 messages. In the only other two events with these bits, they came with the warning, reached the car, and there was no fault. After a fault, emergency braking is off until the next start. It happens with every toggle off too. Fixed in opendbc `42a88c02`: they now reach the car. That this prevents the fault is likely but not driven yet.
+
+X-MODE is also found, on and off three times in `0000007c`: 0x282 bit 43 and 0x144 bit 59, among others. Not tried, it has the same open question about warnings.
+
+Still open: longer drives, and other cars.
 
 ### 4. The panda cancels cruise when openpilot stops
 
@@ -216,9 +229,9 @@ The comma's power, its CAN connection and the relay all run through one cable. A
 
 ## Recommendation
 
-1. Now: test the fourth version of option 3, the door, in an empty lot. Then longer drives.
+1. Propose the second version of option 3. It doesn't turn cruise off after a loss, but limits it to openpilot's set speed or 20, and takes nothing away from EyeSight's collision warnings as far as the logs show.
 2. In any case: option 1, and no set speeds below 20 in traffic until it is solved.
-3. If the door does nothing: X-MODE, or the seat belt again. If it weakens emergency braking: option 5, with the second version of option 3 until then.
+3. For a full solution: option 5. No false seat belt, door or X-MODE signal to EyeSight, unless Subaru's documentation or many logs show that its collision warnings don't depend on it.
 4. Option 4 is a useful addition for crashes in any case.
 
 **Solved means:** after the comma stops, for any reason, cruise is off or the car doesn't speed up, EyeSight has no fault, and its emergency braking works.

@@ -301,9 +301,6 @@ class TestKnownVehicleSettings(OpenpilotTestCase):
   def test_subaru_has_eyesight_cruise_off(self, schema):
     items = {i["key"]: i for i in _brand_items(schema["vehicle_settings"].get("subaru"))}
     assert {"type": "offroad_only"} in items["SubaruEyeSightCruiseOff"]["enablement"]
-    door = items["SubaruEyeSightDoorOpen"]["enablement"]
-    assert {"type": "offroad_only"} in door
-    assert {"type": "param", "key": "SubaruEyeSightCruiseOff", "equals": True} in door
 
 
 class TestItemCompleteness(OpenpilotTestCase):

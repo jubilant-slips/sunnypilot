@@ -25,11 +25,7 @@ class SubaruSettings(BrandSettings):
     self.eyesight_cruise_off_toggle = toggle_item_sp(tr("Keep EyeSight Cruise Off (Experimental)"), "", param="SubaruEyeSightCruiseOff",
                                                      callback=self._on_toggle_changed)
 
-    self.eyesight_door_open_toggle = toggle_item_sp(tr("EyeSight Door Test (Experimental)"), "", param="SubaruEyeSightDoorOpen",
-                                                    callback=self._on_toggle_changed)
-
-    self.items = [self.stop_and_go_toggle, self.stop_and_go_manual_parking_brake_toggle, self.eyesight_cruise_off_toggle,
-                  self.eyesight_door_open_toggle]
+    self.items = [self.stop_and_go_toggle, self.stop_and_go_manual_parking_brake_toggle, self.eyesight_cruise_off_toggle]
 
   def _on_toggle_changed(self, _):
     self.update_settings()
@@ -54,17 +50,13 @@ class SubaruSettings(BrandSettings):
       self.is_preglobal = bool(ui_state.CP.flags & SubaruFlags.PREGLOBAL)
 
     has_eyesight_cruise_off = self.is_preglobal and ui_state.has_longitudinal_control
-    has_eyesight_door_open = has_eyesight_cruise_off and ui_state.params.get_bool("SubaruEyeSightCruiseOff")
-    available = [self.has_stop_and_go, self.has_stop_and_go, has_eyesight_cruise_off, has_eyesight_door_open]
+    available = [self.has_stop_and_go, self.has_stop_and_go, has_eyesight_cruise_off]
     descriptions = [
       tr("Experimental feature to enable auto-resume during stop-and-go for certain supported Subaru platforms."),
       tr("Experimental feature to enable stop and go for Subaru Global models with manual handbrake. " +
          "Models with electric parking brake should keep this disabled. Thanks to martinl for this implementation!"),
       tr("With sunnypilot longitudinal control, tells EyeSight that cruise is off, so that it asks for less gas " +
          "if the comma loses power while driving. EyeSight still turns cruise on by itself then, and can speed up to its own set speed."),
-      tr("For testing in an empty lot only, needs Keep EyeSight Cruise Off. While cruise is on, tells EyeSight that a door is open, " +
-         "so that it cancels cruise if the comma loses power. It gets the real doors when there is a risk of collision, " +
-         "but it is not known whether an open door changes its emergency braking."),
     ]
 
     for toggle, desc, is_available in zip(self.items, descriptions, available, strict=True):
