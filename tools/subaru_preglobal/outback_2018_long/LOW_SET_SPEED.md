@@ -7,7 +7,7 @@ Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-s
 | 1 | `4e24ec18` | Driven 2026-12-22. RES jumps from 15 to 25. **Don't use its low speeds in traffic** |
 | 2 | `70218837` | Driven 2026-12-22, drives 2 and 3. Every step is right, but the set speed can jump for 0.16 s when cruise is turned on with SET |
 | 2.1 | `cfd87616` | Driven 2026-12-23, drive 4. Version 2 with that jump fixed. Passed, but swings between 4 and 7 mph at a set speed of 5 |
-| 2.2 | `66cc5ebb` | On this branch since 2026-12-23. Version 2.1 with a steadier 5 mph. **Not driven yet** |
+| 2.2 | `66cc5ebb` | Driven 2026-12-23, drives 5 and 6. Version 2.1 with a steadier 5 mph. Passed, but not yet at a steady 5 mph uphill |
 
 ## Drive 1: `00000053--88629a7a78`, version 1
 
@@ -45,6 +45,22 @@ Replayed over all 502 logged segments, version 2 would have jumped 19 times and 
 
 **Fixed in 2.2:** the throttle is only held back below 2 m/s (4.5 mph), one line in `longitudinal.py`. The output differs only between about 2 and 7 mph and for requests from -0.1 to +0.3 m/s². In a simple simulation the swing goes from 3.6 to 5.8 mph at worst, to 4.7 to 5.2. This is the controller from PR 624, changed only here.
 
+## Drives 5 and 6: `0000005f--e7572aad47` and `00000060--dc8399c374`, version 2.2
+
+- No EyeSight, cruise or steering fault. The dash and openpilot always showed the same set speed.
+
+| Set speed | Version 2.1, drive 4 | Version 2.2, drive 5 |
+| --- | --- | --- |
+| 5 | 3.6 to 6.6 mph, throttle jumps | 4.5 to 5.7 mph for 69 s, no throttle jumps |
+| 7 | Not tested | 6.3 to 7.4 mph for 28 s, no throttle jumps |
+| 10 to 5 and back, three times | Not tested | Every step right |
+
+- The two holds at 5 were on different slopes: about 1.5 degrees up in drive 4, about 1 degree down in drive 5. The old rule would still have held the throttle back for 77 of the 84 s at that set speed in drive 5.
+- **Not covered:** a steady 5 mph uphill. Both holds were shorter than planned (2 minutes at 5, 1 minute at 7).
+- Drive 6 was normal traffic at set speeds of 20 to 45. openpilot made four full stops by itself, braking at 1.3 to 1.6 m/s² at most, against 1.2 to 1.5 in six stops with older versions. Behind a car it stopped with 3.4 to 4.0 m on the radar.
+- Three pull-aways peaked at 1.9 to 2.1 m/s², against 1.7 to 2.1 before.
+- Once, the car ahead crept and slowed again: the car started, braked below 1 mph, and then went. 2.2 changes nothing at that speed.
+
 ## Version 2
 
 | Set speed | SET | RES |
@@ -67,9 +83,9 @@ Replayed through version 2, every logged tap gives the right step, and all 86 ti
 
 ## If the comma dies
 
-Checked in 492 logged segments on 2026-12-23. What the car really does has not been seen. **Don't test it by unplugging the comma while driving.**
+Checked in 492 logged segments on 2026-12-23. What the car really does has not been recorded. **Don't test it by unplugging the comma while driving.**
 
-- EyeSight sees the car stay below its own set speed and keeps asking for more gas. In drive 1, with EyeSight at 20 and openpilot at 15 or lower, its `Cruise_Throttle` reached 6233 at about 11 mph. openpilot's own limit there is about 2960. openpilot replaces that command only while it runs.
+- EyeSight sees the car stay below its own set speed and keeps asking for more gas. In drive 1, with EyeSight at 20 and openpilot at 15 or lower, its `Cruise_Throttle` reached 6233 at about 11 mph. openpilot's own limit there is about 2960. The highest so far is 7373, in drive 5, below 15 mph. openpilot replaces that command only while it runs.
 - This isn't new in version 2. It can happen in any build with openpilot longitudinal when openpilot goes slower than EyeSight wants. Low set speeds make it last longer.
 - openpilot can't lower EyeSight's set speed. No message on any of the three buses has the buttons before EyeSight reports them, so they are probably wired to it.
 
@@ -95,7 +111,7 @@ The cancel request was set 100% of the time with the driver braking while moving
 
 ## Test plan for version 2
 
-Steps 1 to 5 have passed with 2.1, except for how steady 5 mph is.
+Steps 1 to 5 of version 2 passed with 2.1, except for how steady 5 mph is. The steps for 2.2 passed in drives 5 and 6, with shorter holds. Still to do: hold 5 mph uphill for a minute.
 
 ### Version 2.2
 
