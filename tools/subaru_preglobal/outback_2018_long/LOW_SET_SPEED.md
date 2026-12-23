@@ -5,7 +5,7 @@ Sunnypilot `claude/elegant-hamilton-nuubed`, opendbc `subaru-preglobal-low-set-s
 | Version | opendbc | State |
 | --- | --- | --- |
 | 1 | `4e24ec18` | Driven 2026-12-22. RES jumps from 15 to 25. **Don't use its low speeds in traffic** |
-| 2 | `70218837` | **Proposed 2026-12-23, test plan not agreed yet, not driven.** This branch still points at version 1 |
+| 2 | `70218837` | On this branch since 2026-12-23, to be driven with the test plan below. **Not driven yet** |
 
 ## Drive 1: `00000053--88629a7a78`, version 1
 
