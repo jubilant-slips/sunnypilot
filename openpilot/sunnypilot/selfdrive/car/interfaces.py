@@ -116,6 +116,7 @@ def initialize_params(params) -> list[dict[str, Any]]:
     "SubaruLowSetSpeed",
     "SubaruStopAndGo",
     "SubaruStopAndGoManualParkingBrake",
+    "SubaruTorqueSweep",
   ])
 
   # tesla

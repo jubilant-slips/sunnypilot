@@ -1230,6 +1230,7 @@ struct DriverAssistance {
 
 struct LateralManeuverPlan {
   desiredCurvature @0 :Float32;  # 1/m
+  torque @1 :Float32;  # torque sweep only, same units and sign as carControl.actuators.torque
 }
 
 struct LongitudinalPlan @0xe00b5b3eba12876c {

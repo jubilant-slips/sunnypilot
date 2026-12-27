@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import math
+import time
 from numbers import Number
 
 from openpilot.cereal import log
@@ -12,6 +13,7 @@ from openpilot.common.swaglog import cloudlog
 
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.vehicle_model import VehicleModel
+from opendbc.sunnypilot.car.subaru.values_ext import SubaruFlagsSP
 from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature
 from openpilot.selfdrive.controls.lib.latcontrol import LatControl
 from openpilot.selfdrive.controls.lib.latcontrol_pid import LatControlPID
@@ -28,6 +30,8 @@ from openpilot.sunnypilot.selfdrive.controls.controlsd_ext import ControlsExt
 State = log.SelfdriveState.OpenpilotState
 LaneChangeState = log.LaneChangeState
 LaneChangeDirection = log.LaneChangeDirection
+
+TORQUE_SWEEP_TIMEOUT = 0.2  # s, the plan comes at 20 Hz
 
 ACTUATOR_FIELDS = tuple(car.CarControl.Actuators.schema.fields.keys())
 
@@ -49,6 +53,8 @@ class Controls(ControlsExt):
                                    'driverMonitoringState', 'onroadEvents', 'driverAssistance'] + self.sm_services_ext,
                                   poll='selfdriveState')
     self.pm = messaging.PubMaster(['carControl', 'controlsState'] + self.pm_services_ext)
+
+    self.torque_sweep = self.CP.brand == 'subaru' and bool(self.CP_SP.flags & SubaruFlagsSP.TORQUE_SWEEP)
 
     self.steer_limited_by_safety = False
     self.curvature = 0.0
@@ -140,7 +146,9 @@ class Controls(ControlsExt):
 
     # Steering PID loop and lateral MPC
     # Reset desired curvature to current to avoid violating the limits on engage
-    if self.sm.valid['lateralManeuverPlan']:
+    if self.torque_sweep:
+      new_desired_curvature = self.curvature
+    elif self.sm.valid['lateralManeuverPlan']:
       new_desired_curvature = self.sm['lateralManeuverPlan'].desiredCurvature if CC.latActive else self.curvature
     else:
       new_desired_curvature = model_v2.action.desiredCurvature if CC.latActive else self.curvature
@@ -152,6 +160,11 @@ class Controls(ControlsExt):
                                                      self.steer_limited_by_safety, self.desired_curvature,
                                                      self.calibrated_pose, curvature_limited, lat_delay)
     actuators.torque = float(steer)
+    if self.torque_sweep:
+      # only the sweep steers: no torque between its runs, or if its messages stop
+      plan_fresh = time.monotonic() - self.sm.recv_time['lateralManeuverPlan'] < TORQUE_SWEEP_TIMEOUT
+      sweeping = CC.latActive and plan_fresh and self.sm.valid['lateralManeuverPlan']
+      actuators.torque = float(self.sm['lateralManeuverPlan'].torque) if sweeping else 0.0
     if self.CP.steerControlType == car.CarParams.SteerControlType.curvature:
       actuators.curvature = float(lateral_output)
     else:

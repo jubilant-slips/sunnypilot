@@ -1,5 +1,8 @@
 # Test branch: openpilot speed control for the 2019 Subaru Outback 2.5i
 
+> [!CAUTION]
+> **This is `subaru-torque-sweep`, a one-car steering test, not a branch to drive with.** It adds a setting that turns the wheel by itself with more torque than normal, for a closed, empty lot only. Read the [test plan](openpilot/tools/torque_sweep/TEST_PLAN.md) first. The rest of this page is about `subaru-preglobal-test`, which it is built on.
+
 sunnypilot with openpilot longitudinal control for a pre-global Subaru, while EyeSight's emergency braking stays on.
 
 > [!CAUTION]
