@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace as NS
 
 from openpilot.tools.torque_sweep import sweep as ts
-from openpilot.tools.torque_sweep.report import read_runs, torque_for
+from openpilot.tools.torque_sweep.report import push_start, read_runs, torque_for
 from openpilot.tools.torque_sweep.tests.test_sweep import Car
 
 ROLL = 0.03
@@ -20,7 +20,7 @@ def log(car):
     pushed = s.driver_torque != 0 and abs(car.torque) > 0
     out = sweep.update(s)
     msgs += [
-      msg('carOutput', t, actuatorsOutput=NS(torqueOutputCan=car.torque)),
+      msg('carOutput', t, actuatorsOutput=NS(torqueOutputCan=s.sent_torque)),
       msg('carState', t, steeringTorqueEps=s.rack_torque, steeringTorque=s.driver_torque if pushed else 0., steeringAngleDeg=s.angle, vEgo=s.v_ego),
       msg('carControl', t, angularVelocity=[0., 0., (s.lat_accel + ROLL * 9.81) / max(s.v_ego, 1.)], orientationNED=[ROLL, 0., 0.]),
       msg('alertDebug', t, alertText1=out.text1, alertText2=out.text2),
@@ -45,12 +45,24 @@ class TestReport(unittest.TestCase):
     for speed in ts.SPEEDS:
       self.assertAlmostEqual(ts.STEER_MAX * 2.0 / 1.8, torque_for(runs, speed, 2.0), delta=5)
 
+  def test_push_start(self):
+    t = [i / 50 for i in range(20)]
+    spikes = [i in (2, 3, 7) for i in range(20)]
+    self.assertIsNone(push_start(t, spikes))
+    self.assertEqual(10 / 50, push_start(t, [spike or i >= 10 for i, spike in enumerate(spikes)]))
+
+  def test_does_not_give_way(self):
+    _, msgs = log(Car(gives_way=False))
+    run, = read_runs(msgs)
+    self.assertEqual(float('inf'), run.release_time)
+    self.assertEqual('openpilot did not give way', run.end)
+
   def test_aborted_runs(self):
     car = Car()
     car.changes = {'v_ego': 0.}
     _, msgs = log(car)
     # too short to measure, and never enough for an answer
-    self.assertIsNone(torque_for(read_runs(msgs), 10, 2.0))
+    self.assertIsNone(torque_for(read_runs(msgs), 15, 2.0))
 
 
 if __name__ == "__main__":

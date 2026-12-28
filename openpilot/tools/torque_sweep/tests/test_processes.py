@@ -14,8 +14,9 @@ from openpilot.common.params import Params
 from openpilot.common.prefix import OpenpilotPrefix
 from openpilot.common.realtime import DT_CTRL, Ratekeeper
 from openpilot.selfdrive.car.helpers import convert_to_capnp
-from openpilot.tools.torque_sweep.sweep import MPH_TO_MS, STEER_MAX
+from openpilot.tools.torque_sweep.sweep import MPH_TO_MS, SPEEDS as SWEEP_SPEEDS, STEER_MAX
 
+SPEED = SWEEP_SPEEDS[0]
 MODEL_CURVATURE = 0.02  # what openpilot would steer to if it could
 
 
@@ -60,7 +61,8 @@ class TestProcesses(unittest.TestCase):
     rk = Ratekeeper(1 / DT_CTRL, print_delay_threshold=None)
     out = []
     for frame in range(int(seconds / DT_CTRL)):
-      self._send('carState', vEgo=10 * MPH_TO_MS, vEgoRaw=10 * MPH_TO_MS, canValid=True)
+      self._send('carState', vEgo=SPEED * MPH_TO_MS, vEgoRaw=SPEED * MPH_TO_MS, canValid=True)
+      self._send('carOutput')
       self._send('vehicleParameters', stiffnessFactor=1., steerRatio=18.)
       if frame % 5 == 0:
         model = messaging.new_message('modelV2')
@@ -99,7 +101,7 @@ class TestProcesses(unittest.TestCase):
     sweepd = self._start('openpilot.tools.torque_sweep.torque_sweepd')
     waiting = self._drive(20, lambda: self.sm['carControl'].actuators.torque != 0)
     self.assertEqual({0.}, {torque for _, torque, _, _ in waiting[:-1]})
-    self.assertTrue(any('Starting' in text for _, _, _, text in waiting))
+    self.assertTrue(any('Get ready' in text for _, _, _, text in waiting))
     active = self._drive(1)
     for _, torque, _, text in active:
       self.assertAlmostEqual(2047 / STEER_MAX, torque)

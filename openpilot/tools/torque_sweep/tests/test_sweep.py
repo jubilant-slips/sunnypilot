@@ -6,8 +6,9 @@ from openpilot.tools.torque_sweep.sweep import DT, End, State, Step, Sweep
 
 class Car:
   """Drives at whatever speed the sweep asks for. The rack follows the torque, the car corners in proportion to it"""
-  def __init__(self, lat_accel_at_max=1.8, rack_limit=9999, angle_at_max=150., pushes=True):
-    self.lat_accel_at_max, self.rack_limit, self.angle_at_max, self.pushes = lat_accel_at_max, rack_limit, angle_at_max, pushes
+  def __init__(self, lat_accel_at_max=1.8, rack_limit=9999, angle_at_max=150., pushes=True, gives_way=True):
+    self.lat_accel_at_max, self.rack_limit, self.angle_at_max = lat_accel_at_max, rack_limit, angle_at_max
+    self.pushes, self.gives_way = pushes, gives_way
     self.torque = 0.
     self.changes = {}  # applied on top of the state while a run is active
 
@@ -17,9 +18,12 @@ class Car:
     rack = min(max(self.torque, -self.rack_limit), self.rack_limit)
     s = State(v_ego=(sweep.step.speed if sweep.step else 0) * ts.MPH_TO_MS, lat_active=True, rack_torque=rack,
               lat_accel=-rack / ts.STEER_MAX * self.lat_accel_at_max, angle=rack / ts.STEER_MAX * self.angle_at_max)
+    s.sent_torque = self.torque
     if out.active and sweep.step.override and self.pushes:
       s.driver_torque = -120. if self.torque > 0 else 120.
       s.steering_pressed = True
+      if self.gives_way:
+        s.sent_torque = 0.
     if out.active:
       for k, v in self.changes.items():
         setattr(s, k, v)
@@ -47,6 +51,7 @@ class TestSweep(unittest.TestCase):
     self.assertEqual(ts.build_steps(), [step for step, _ in sweep.results])
     self.assertEqual({End.DONE, End.OVERRIDDEN}, {end for _, end in sweep.results})
     self.assertEqual('Sweep finished', outputs[-1].text1)
+    self.assertLess(max(ts.LEVELS), 2450)  # the most the steering has taken without a fault
     self.assertLess(len(outputs) * DT / 60, 10)  # minutes, without the driving in between
 
   def test_order(self):
@@ -93,46 +98,83 @@ class TestSweep(unittest.TestCase):
     run(car, sweep)
     self.assertEqual([End.PRESSED] * ts.ATTEMPTS, [e for _, e in sweep.results])
 
-  def test_no_override_no_sweep(self):
-    sweep, _ = run(Car(pushes=False))
-    self.assertEqual({End.NOT_OVERRIDDEN}, {end for _, end in sweep.results})
-    self.assertEqual({2047}, {step.level for step, _ in sweep.results})
+  def test_missed_override(self):
+    # can be tried until it works, and nothing else runs before it does
+    car = Car(pushes=False)
+    sweep, _ = run(car, minutes=2)
+    self.assertGreater(len(sweep.results), ts.ATTEMPTS)
+    self.assertEqual({(sweep.steps[0], End.NOT_OVERRIDDEN)}, set(sweep.results))
+    car.pushes = True
+    sweep, outputs = run(car, sweep)
+    self.assertEqual('Sweep finished', outputs[-1].text1)
+    self.assertEqual(ts.build_steps(), [step for step, end in sweep.results if end != End.NOT_OVERRIDDEN])
+
+  def test_openpilot_does_not_give_way(self):
+    sweep, outputs = run(Car(gives_way=False))
+    self.assertEqual([End.NO_RELEASE], [end for _, end in sweep.results])
+    self.assertIn('did not give way', outputs[-1].text1)
 
   def test_override_needs_opposing_push(self):
     sweep = Sweep(steps=[Step(10, 2047, True, override=True)])
     car = Car(pushes=False)
     car.changes = {'driver_torque': 200., 'steering_pressed': True}  # with it, not against it
-    run(car, sweep)
+    run(car, sweep, minutes=1)
     self.assertNotIn(End.OVERRIDDEN, [e for _, e in sweep.results])
 
   def test_cornering_limit(self):
-    sweep, _ = run(Car(lat_accel_at_max=2.4))
+    sweep, _ = run(Car(lat_accel_at_max=2.6))
     hits = [step for step, end in sweep.results if end == End.LAT_ACCEL]
-    self.assertEqual([Step(10, 2450, True, override=True)], hits)  # 2.87 m/s^2, once and never again at a higher speed
-    self.assertLess(max(step.level for step, end in sweep.results if end == End.DONE), 2450)
+    self.assertEqual([Step(15, 2243, True)], hits)  # 2.85 m/s^2, once and never again at a higher speed
+    self.assertLess(max(step.level for step, end in sweep.results if end == End.DONE), 2243)
 
   def test_angle_limit_is_per_speed(self):
     class Slow(Car):
       def state(self, sweep, out):
-        self.angle_at_max = 320. if sweep.step and sweep.step.speed == 10 else 100.
+        self.angle_at_max = 340. if sweep.step and sweep.step.speed == 15 else 100.
         return super().state(sweep, out)
     sweep, _ = run(Slow())
-    self.assertEqual([Step(10, 2350, True)], [step for step, end in sweep.results if end == End.ANGLE])
+    self.assertEqual([Step(15, 2243, True)], [step for step, end in sweep.results if end == End.ANGLE])
     done = {(step.speed, step.level) for step, end in sweep.results if end == End.DONE}
-    self.assertNotIn((10, 2350), done)
-    self.assertIn((15, 2650), done)
+    self.assertNotIn((15, 2243), done)
+    self.assertIn((20, 2350), done)
 
   def test_rack_limit(self):
     # one level past the rack's limit shows it gives no more, then it stops
-    sweep, _ = run(Car(rack_limit=2350))
-    self.assertEqual(2450, max(step.level for step, _ in sweep.results))
+    sweep, _ = run(Car(rack_limit=2047))
+    self.assertEqual(2243, max(step.level for step, _ in sweep.results))
+
+  def test_sensor_spike(self):
+    sweep = Sweep(steps=[Step(15, 2047, True)])
+    step = sweep.steps[0]
+    s = State(v_ego=15 * ts.MPH_TO_MS, lat_active=True, rack_torque=2047)
+    ends = []
+    for pressed in (True, False, True, False, True, True):
+      s.steering_pressed = pressed
+      ends.append(sweep._run_end(step, s))
+    self.assertEqual([None] * 5 + [End.PRESSED], ends)
+
+  def test_fault_between_runs(self):
+    sweep = Sweep()
+    sweep.update(State(fault=True))
+    self.assertIn('car fault', sweep.update(State()).text1)
+
+  def test_rack_stops_responding(self):
+    # the car doesn't report a fault, but the torque fades out during a run like it did at 2550 on 2026-12-27
+    class Fading(Car):
+      def state(self, sweep, out):
+        full = out.active and sweep.step.level == 2243 and not sweep.step.override and abs(self.torque) > 2242
+        self.rack_limit = max(min(self.rack_limit, 2243) - 1300 * DT, 0) if full else 9999
+        return super().state(sweep, out)
+    sweep, outputs = run(Fading())
+    self.assertEqual((Step(15, 2243, True), End.NO_RESPONSE), sweep.results[-1])
+    self.assertIn('stopped responding', outputs[-1].text1)
 
   def test_fault_ends_sweep(self):
     car = Car()
     car.changes = {'fault': True, 'lat_active': False}
     sweep, outputs = run(car)
     self.assertEqual(1, sum(o.active for o in outputs))
-    self.assertIn('steering fault', outputs[-1].text1)
+    self.assertIn('car fault', outputs[-1].text1)
     for _ in range(1000):
       self.assertFalse(sweep.update(State(v_ego=10 * ts.MPH_TO_MS, lat_active=True)).active)
 

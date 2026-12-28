@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from openpilot.tools.torque_sweep.sweep import LEVELS, RAMP_RATE, SPEEDS, STEER_MAX
+from openpilot.tools.torque_sweep.sweep import End, LEVELS, MIN_RACK_SHARE, OVERRIDE_RELEASE, PRESSED_TIME, RAMP_RATE, SPEEDS, STEER_MAX
 
 GRAVITY = 9.81
 WINDOW = 0.75  # s, the end of the hold, once the car has settled
@@ -32,7 +32,7 @@ class Run:
   jerk_max: float  # m/s^3 over 0.5 s
   angle_max: float  # deg
   driver_torque: float  # highest
-  release_time: float  # s from the driver's push until openpilot's torque was below 10%, override runs only
+  release_time: float  # s from the driver's push until openpilot gave up half its torque, inf if it didn't, nan without a push
 
 
 def smooth_diff(t, x, dt=0.5):
@@ -40,6 +40,19 @@ def smooth_diff(t, x, dt=0.5):
     return np.zeros(1)
   start = t[t <= t[-1] - dt]
   return (np.interp(start + dt, t, x) - np.interp(start, t, x)) / dt
+
+
+def push_start(t, pushing):
+  """When the driver first pushed for PRESSED_TIME without a break. The sensor also jumps for a frame or two on its own"""
+  start = None
+  for now, push in zip(t, pushing, strict=True):
+    if not push:
+      start = None
+      continue
+    start = now if start is None else start
+    if now - start >= PRESSED_TIME:
+      return start
+  return None
 
 
 def analyze(title: str, end: str, d: dict[str, np.ndarray]) -> Run:
@@ -55,11 +68,14 @@ def analyze(title: str, end: str, d: dict[str, np.ndarray]) -> Run:
   hold = t > level / RAMP_RATE
   first = hold & (t < level / RAMP_RATE + 0.4)
 
+  if not d['override'][0] and np.median(rack[window]) < MIN_RACK_SHARE * level:
+    end = str(End.NO_RESPONSE)  # older sweeps didn't notice
+
   release = float('nan')
-  pushing = np.flatnonzero(d['driver'] * sign < -75)
-  if d['override'][0] and len(pushing):
-    low = np.flatnonzero((t >= t[pushing[0]]) & (sent < 0.1 * level))
-    release = t[low[0]] - t[pushing[0]] if len(low) else float('inf')
+  start = push_start(t, hold & (d['driver'] * sign < -75))
+  if d['override'][0] and start is not None:
+    low = np.flatnonzero((t >= start) & (sent < OVERRIDE_RELEASE * level))
+    release = t[low[0]] - start if len(low) else float('inf')
 
   return Run(
     speed=speed, side=side, level=level, override=bool(d['override'][0]), end=end,
@@ -97,7 +113,7 @@ def read_runs(msgs) -> list[Run]:
       if text1.startswith('Active') and TITLE.search(text2):
         if not active:
           rows = []
-        active, title, override = True, text2, 'yourself' in text1
+        active, title, override = True, text2, 'PUSH' in text1 or 'yourself' in text1
       elif active:
         active = False
         if len(rows) > 10:
@@ -105,7 +121,7 @@ def read_runs(msgs) -> list[Run]:
           names = ('t', 'sent', 'rack', 'driver', 'angle', 'v', 'yaw_rate', 'roll', 'override')
           d = {name: data[:, i] for i, name in enumerate(names)}
           d['t'] = d['t'] - d['t'][0]
-          runs.append(analyze(title, text1.removeprefix('Ended: '), d))
+          runs.append(analyze(title, text1.removeprefix('Ended: ').removeprefix('Sweep stopped: '), d))
   return runs
 
 
@@ -135,7 +151,7 @@ def print_report(runs: list[Run], target: float) -> None:
           f"| {max(r.jerk_max for r in rs):.1f} | {max(r.angle_max for r in rs):.0f} |")
 
   print(f'\nTorque that corners at {target} m/s^2:')
-  for speed in SPEEDS:
+  for speed in sorted({*SPEEDS, *(r.speed for r in runs)}):
     torque = torque_for(runs, speed, target)
     note = '' if torque is None or torque <= max(LEVELS) else '  (more than the sweep tried, so only a guess)'
     print(f"  {speed} mph: {'not enough finished runs' if torque is None else f'{torque:.0f}  ({torque / STEER_MAX:.2f}x today)' + note}")
@@ -143,8 +159,8 @@ def print_report(runs: list[Run], target: float) -> None:
   print('\nDriver override:')
   for r in runs:
     if r.override:
-      release = f', openpilot let go in {r.release_time:.2f} s' if np.isfinite(r.release_time) else ', openpilot did NOT let go'
-      print(f'  {r.side} {r.level}: {r.end}, highest driver torque {r.driver_torque:.0f}{release if r.driver_torque > 75 else ""}')
+      release = f', openpilot gave up half its torque in {r.release_time:.2f} s' if np.isfinite(r.release_time) else ', openpilot did NOT give way'
+      print(f'  {r.side} {r.level}: {r.end}, highest driver torque {r.driver_torque:.0f}{'' if np.isnan(r.release_time) else release}')
 
   print('\nOther runs that did not finish:')
   for r in runs:

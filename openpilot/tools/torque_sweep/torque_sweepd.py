@@ -20,7 +20,7 @@ def main():
   while not (CP.brand == 'subaru' and CP_SP.flags & SubaruFlagsSP.TORQUE_SWEEP):
     time.sleep(1)
 
-  sm = messaging.SubMaster(['carState', 'carControl', 'controlsState'], frequency=1 / DT)
+  sm = messaging.SubMaster(['carState', 'carControl', 'carOutput', 'controlsState'], frequency=1 / DT)
   pm = messaging.PubMaster(['lateralManeuverPlan', 'alertDebug'])
   sweep = Sweep()
   logged = 0
@@ -39,10 +39,12 @@ def main():
       lat_accel=sm['controlsState'].curvature * CS.vEgo ** 2,
       driver_torque=CS.steeringTorque,
       rack_torque=CS.steeringTorqueEps,
+      sent_torque=sm['carOutput'].actuatorsOutput.torqueOutputCan,
       lat_active=alive and CC.latActive,
       steering_pressed=CS.steeringPressed,
       brake_pressed=CS.brakePressed,
-      fault=CS.steerFaultTemporary or CS.steerFaultPermanent,
+      # with openpilot longitudinal, the last one is EyeSight's
+      fault=CS.steerFaultTemporary or CS.steerFaultPermanent or CS.accFaulted or CS.carFaultedNonCritical,
     ))
 
     plan = messaging.new_message('lateralManeuverPlan')
