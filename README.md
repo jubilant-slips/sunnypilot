@@ -1,5 +1,8 @@
 # Test branch: openpilot speed control for the 2019 Subaru Outback 2.5i
 
+> [!CAUTION]
+> **This is `subaru-low-speed-torque`, an untested steering change for one car.** It adds a setting for up to 15% more steering torque below 29 mph. Too much torque makes this car's steering ignore openpilot until a restart. Read the [test plan](openpilot/tools/subaru_preglobal/LOW_SPEED_TORQUE_TEST_PLAN.md) first. The rest of this page is about `subaru-preglobal-test`, which it is built on.
+
 sunnypilot with openpilot longitudinal control for a pre-global Subaru, while EyeSight's emergency braking stays on.
 
 > [!CAUTION]
