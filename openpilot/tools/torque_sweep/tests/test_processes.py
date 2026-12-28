@@ -27,6 +27,7 @@ class TestProcesses(unittest.TestCase):
     self.prefix.__enter__()
     self.addCleanup(self.prefix.__exit__, None, None, None)
     self.procs = []
+    self.fault = False
 
   def tearDown(self):
     for proc in self.procs:
@@ -61,8 +62,11 @@ class TestProcesses(unittest.TestCase):
     rk = Ratekeeper(1 / DT_CTRL, print_delay_threshold=None)
     out = []
     for frame in range(int(seconds / DT_CTRL)):
-      self._send('carState', vEgo=SPEED * MPH_TO_MS, vEgoRaw=SPEED * MPH_TO_MS, canValid=True)
-      self._send('carOutput')
+      self._send('carState', vEgo=SPEED * MPH_TO_MS, vEgoRaw=SPEED * MPH_TO_MS, canValid=True, steerFaultPermanent=self.fault)
+      output = messaging.new_message('carOutput')
+      output.valid = True
+      output.carOutput.actuatorsOutput.torqueOutputCan = self.sm['carControl'].actuators.torque * STEER_MAX
+      self.pm.send('carOutput', output)
       self._send('vehicleParameters', stiffnessFactor=1., steerRatio=18.)
       if frame % 5 == 0:
         model = messaging.new_message('modelV2')
@@ -116,6 +120,32 @@ class TestProcesses(unittest.TestCase):
     print(f'torque request stopped {stopped - died:.2f} s after the sweep was killed')
     self.assertLess(stopped - died, 0.35)
     self.assertEqual({0.}, {torque for t, torque, _, _ in after if t > stopped})
+
+  def test_fault_is_remembered(self):
+    self._setup(1)
+    sweepd = self._start('openpilot.tools.torque_sweep.torque_sweepd')
+    self._drive(20, lambda: self.sm['carControl'].actuators.torque != 0)
+    self._drive(0.5)
+    self.fault = True
+    out = self._drive(1)
+    self.assertEqual(0., out[-1][1])
+    self.assertIn('car fault', out[-1][3])
+    self.assertEqual(2047, Params().get("SubaruTorqueSweepFaultTorque"))
+
+    # the car restarts
+    sweepd.kill()
+    sweepd.wait()
+    self.fault = False
+    Params().put_bool("SubaruTorqueSweepOnly20", True, block=True)
+    for fault_torque, expected in ((2047, 'No runs left'), (2350, '2047 at 20 mph (1/')):
+      Params().put("SubaruTorqueSweepFaultTorque", fault_torque, block=True)
+      sweepd = self._start('openpilot.tools.torque_sweep.torque_sweepd')
+      out = self._drive(5)
+      self.assertEqual({0.}, {torque for _, torque, _, _ in out[-100:]})
+      alert = self.sm['alertDebug']
+      self.assertIn(expected, alert.alertText1 + alert.alertText2)
+      sweepd.kill()
+      sweepd.wait()
 
   def test_toggle_off(self):
     self._setup(0)

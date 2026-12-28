@@ -1,6 +1,7 @@
 # Test plan: steering torque sweep
 
-Status: second version, agreed on 2026-12-27, not run yet. Any change to the limits, steps or stop conditions needs a new sign-off.
+Status: third version, agreed on 2026-12-27, not run yet. It adds "If it faults at 15 mph" to the second version.
+Any change to the limits, steps or stop conditions needs a new sign-off.
 Car: 2019 Outback, `SUBARU_OUTBACK_PREGLOBAL_2018`. Branch: `subaru-torque-sweep`, built on `subaru-preglobal-test` `b79a5c180f`.
 
 ## Question
@@ -44,6 +45,26 @@ Push hard and keep pushing until the text changes. Nothing is measured at a leve
 A hold lasts about 3.5 s: torque builds for about 1 s, holds for 2 s, then drops. An override check lasts up to 4.5 s.
 Allow about 15 minutes in all.
 
+## If it faults at 15 mph
+
+One more go at 20 mph, on the same visit. The sweep remembers the highest torque sent in the run that ended in a fault, also after a
+restart, and never goes that high again:
+
+| It faulted at | Levels left at 20 mph |
+| --- | --- |
+| 2244 to 2350 | 2047, 2243 |
+| 2048 to 2243 | 2047 |
+| 2047 or less | none, the sweep won't start. Go home |
+
+1. Stop, turn the car off and wait for the settings to unlock.
+2. Start the car with the sweep **off**. Check that there is no warning on the dash or the screen, and that sunnypilot steers normally
+   for a minute. If not, go home.
+3. Turn the car off. Turn on both Steering Torque Sweep and Torque Sweep: 20 mph Only. Start the car.
+4. The override checks come first again, now at 20 mph.
+
+**After a second fault, or if openpilot didn't give way in an override check, go home.** The 20 mph setting also works without a fault,
+for example if the 15 mph runs are done and you had to break off.
+
 ## It ends the whole sweep by itself when
 
 - the car reports a steering, cruise or EyeSight fault
@@ -63,8 +84,8 @@ It doesn't go to a higher level when a level didn't finish, passed a limit, or g
 ## Where
 
 - Private or closed, empty, and with permission. Never a public road.
-- Dry, flat, and at least 100 x 80 m clear, with no poles, curbs, islands or people. A run covers up to 40 m, turning to
-  one side, and you need room to stop and turn round.
+- Dry, flat, and at least 100 x 80 m clear, with no poles, curbs, islands or people. A run covers up to 40 m, or 50 m
+  for an override check at 20 mph, turning to one side, and you need room to stop and turn round.
 - If a run didn't end, the car would drive a circle about 80 m across at 20 mph, if it corners at 2.0 m/s^2.
 
 ## Before
@@ -89,7 +110,7 @@ To skip or pause, keep a firm hold of the wheel. To stop, brake, then turn the c
 
 ## Stop the test if
 
-- any steering, EyeSight or sunnypilot fault appears. Drive on with your own steering, stop, and restart the car
+- any steering, EyeSight or sunnypilot fault appears. Steer yourself, stop, and see "If it faults at 15 mph"
 - the wheel shakes, or torque comes when no run is active
 - an override check takes more effort than you are comfortable with
 - the steering feels weaker or different afterwards, or there is a new noise or smell
@@ -115,3 +136,5 @@ That is a separate change and a separate test.
 - First version: driver and Claude, 2026-12-27
 - Second version, driver: 2026-12-27
 - Second version, Claude: 2026-12-27
+- Third version, driver: 2026-12-27
+- Third version, Claude: 2026-12-27

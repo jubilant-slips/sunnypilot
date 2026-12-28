@@ -15,8 +15,6 @@ RAMP_RATE = 2500  # torque units/s, set by the car controller's limits
 SPEEDS = (15, 20)  # mph
 LEVELS = (2047, 2243, 2350)  # the steering faulted between 2480 and 2550
 REPEATS = 2  # of every hold, single runs differ by about 10%
-OVERRIDE_SPEED = 15  # mph
-OVERRIDE_LEVELS = (2047, 2350)  # the driver proves they can overpower these before anything is measured at them
 
 # to start a run
 READY_TIME = 2.0  # s
@@ -93,11 +91,14 @@ class Step:
     return self.level / RAMP_RATE + (OVERRIDE_TIME if self.override else HOLD_TIME)
 
 
-def build_steps() -> list[Step]:
+def build_steps(speeds: tuple[int, ...] = SPEEDS, fault_torque: int = 0) -> list[Step]:
+  """fault_torque is where an earlier sweep ended in a fault, nothing goes that high again"""
+  levels = [level for level in LEVELS if not fault_torque or level < fault_torque]
   steps = []
-  for speed in SPEEDS:
-    for level in LEVELS:
-      if speed == OVERRIDE_SPEED and level in OVERRIDE_LEVELS:
+  for speed in speeds:
+    for level in levels:
+      # the driver proves they can overpower the lowest and the highest before anything is measured at them
+      if speed == speeds[0] and level in (levels[0], levels[-1]):
         steps += [Step(speed, level, left, override=True) for left in (True, False)]
       steps += [Step(speed, level, left) for left in (True, False)] * REPEATS
   return steps
@@ -132,6 +133,7 @@ class Sweep:
   steps: list[Step] = field(default_factory=build_steps)
   results: list[tuple[Step, End]] = field(default_factory=list)
   stopped: str = ''
+  fault_torque: int = 0  # highest torque sent in the run that a fault ended, or the last one before it
 
   _index: int = 0
   _attempt: int = 0
@@ -142,6 +144,7 @@ class Sweep:
   _push_frames: int = 0
   _lost_frames: int = 0
   _pressed_frames: int = 0
+  _peak: float = 0.
   _message: str = ''
   _rack: list[float] = field(default_factory=list)
   _rack_by_step: dict[Step, float] = field(default_factory=dict)
@@ -158,6 +161,10 @@ class Sweep:
     if step.level >= self._max_level_here.get(step.speed, step.level + 1):
       return False
     return all(step.level < level for speed, level in self._max_level.items() if speed <= step.speed)
+
+  def _stop(self, end: End) -> None:
+    self.stopped = str(end)
+    self.fault_torque = int(self._peak)
 
   def _next(self) -> None:
     self._index += 1
@@ -193,7 +200,7 @@ class Sweep:
     self._message = f'Ended: {end}'
 
     if end in STOP:
-      self.stopped = str(end)
+      self._stop(end)
       return
     if end == End.NOT_OVERRIDDEN:
       return
@@ -267,8 +274,10 @@ class Sweep:
 
   def update(self, s: State) -> Output:
     if s.fault and not self._active and not self.stopped:
-      self.stopped = str(End.FAULT)
+      self._stop(End.FAULT)
 
+    if not self.steps:
+      return Output(text1='No runs left below the last fault', text2='You are steering')
     step = self.step
     if step is None:
       done = sum(end in (End.DONE, End.OVERRIDDEN) for _, end in self.results)
@@ -277,6 +286,7 @@ class Sweep:
     title = f'{step.side} {step.level} at {step.speed} mph ({self._index + 1}/{len(self.steps)})'
 
     if self._active:
+      self._peak = max(self._peak, abs(s.sent_torque))
       end = self._run_end(step, s)
       if end is not None:
         self._finish(end)
@@ -301,6 +311,7 @@ class Sweep:
       self._push_frames = 0
       self._lost_frames = 0
       self._pressed_frames = 0
+      self._peak = 0.
       self._rack = []
       return self._command(step, title)
 

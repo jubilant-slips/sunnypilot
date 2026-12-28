@@ -7,7 +7,7 @@ from opendbc.sunnypilot.car.subaru.values_ext import SubaruFlagsSP
 from openpilot.common.params import Params
 from openpilot.common.realtime import Ratekeeper
 from openpilot.common.swaglog import cloudlog
-from openpilot.tools.torque_sweep.sweep import DT, State, Sweep
+from openpilot.tools.torque_sweep.sweep import DT, SPEEDS, State, Sweep, build_steps
 
 
 def main():
@@ -22,7 +22,9 @@ def main():
 
   sm = messaging.SubMaster(['carState', 'carControl', 'carOutput', 'controlsState'], frequency=1 / DT)
   pm = messaging.PubMaster(['lateralManeuverPlan', 'alertDebug'])
-  sweep = Sweep()
+  speeds = SPEEDS[-1:] if params.get_bool("SubaruTorqueSweepOnly20") else SPEEDS
+  fault_torque = params.get("SubaruTorqueSweepFaultTorque", return_default=True)
+  sweep = Sweep(steps=build_steps(speeds, fault_torque))
   logged = 0
   rk = Ratekeeper(1 / DT, print_delay_threshold=None)
 
@@ -58,6 +60,11 @@ def main():
     alert.alertDebug.alertText1 = out.text1
     alert.alertDebug.alertText2 = out.text2
     pm.send('alertDebug', alert)
+
+    # outlives a restart of the car, and only ever goes down
+    if sweep.fault_torque and (not fault_torque or sweep.fault_torque < fault_torque):
+      fault_torque = sweep.fault_torque
+      params.put("SubaruTorqueSweepFaultTorque", fault_torque, block=True)
 
     for step, end in sweep.results[logged:]:
       cloudlog.event("torque sweep step", step=step.name, end=str(end))

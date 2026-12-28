@@ -59,9 +59,43 @@ class TestSweep(unittest.TestCase):
     for speed in ts.SPEEDS:
       levels = [s.level for s in steps if s.speed == speed]
       self.assertEqual(sorted(levels), levels)
-    for level in ts.OVERRIDE_LEVELS:
+    for level in (ts.LEVELS[0], ts.LEVELS[-1]):
       first = next(s for s in steps if s.level == level)
       self.assertTrue(first.override)
+
+  def test_only_20(self):
+    steps = ts.build_steps((20,))
+    self.assertEqual({20}, {s.speed for s in steps})
+    self.assertEqual([2047, 2047, 2350, 2350], [s.level for s in steps if s.override])
+    self.assertTrue(steps[0].override)
+
+  def test_second_sweep_stays_below_fault(self):
+    for fault_torque, levels in ((2350, {2047, 2243}), (2300, {2047, 2243}), (2243, {2047}), (2047, set()), (900, set())):
+      steps = ts.build_steps((20,), fault_torque)
+      self.assertEqual(levels, {s.level for s in steps})
+      if levels:
+        self.assertEqual({min(levels), max(levels)}, {s.level for s in steps if s.override})
+    _sweep, outputs = run(Car(), Sweep(steps=[]), minutes=0.1)
+    self.assertFalse(any(out.active for out in outputs))
+    self.assertIn('No runs left', outputs[-1].text1)
+
+  def test_fault_torque(self):
+    # the fault comes on the way up to 2350
+    class Faulting(Car):
+      def state(self, sweep, out):
+        s = super().state(sweep, out)
+        s.fault = out.active and abs(self.torque) > 2300
+        return s
+    sweep, _ = run(Faulting(), Sweep(steps=[Step(15, 2243, True), Step(15, 2350, True)]))
+    self.assertEqual(End.FAULT, sweep.results[-1][1])
+    self.assertGreater(sweep.fault_torque, 2300)
+    self.assertLessEqual(sweep.fault_torque, 2350)
+    self.assertEqual(0, run(Car())[0].fault_torque)
+
+    # a fault before anything ran says nothing about torque
+    sweep = Sweep()
+    sweep.update(State(fault=True))
+    self.assertEqual(0, sweep.fault_torque)
 
   def test_torque(self):
     for out in run(Car())[1]:

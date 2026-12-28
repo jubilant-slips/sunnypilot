@@ -32,8 +32,11 @@ class SubaruSettings(BrandSettings):
     self.torque_sweep_toggle = toggle_item_sp(tr("Steering Torque Sweep (Closed Lot Only)"), "", param="SubaruTorqueSweep",
                                               callback=self._on_toggle_changed)
 
+    self.torque_sweep_only_20_toggle = toggle_item_sp(tr("Torque Sweep: 20 mph Only"), "", param="SubaruTorqueSweepOnly20",
+                                                      callback=self._on_toggle_changed)
+
     self.items = [self.stop_and_go_toggle, self.stop_and_go_manual_parking_brake_toggle, self.eyesight_cruise_off_toggle,
-                  self.low_set_speed_toggle, self.torque_sweep_toggle]
+                  self.low_set_speed_toggle, self.torque_sweep_toggle, self.torque_sweep_only_20_toggle]
 
   def _on_toggle_changed(self, _):
     self.update_settings()
@@ -61,7 +64,8 @@ class SubaruSettings(BrandSettings):
 
     has_eyesight_cruise_off = self.is_preglobal and ui_state.has_longitudinal_control
     has_low_set_speed = has_eyesight_cruise_off and self.eyesight_cruise_off_toggle.action_item.get_state()
-    available = [self.has_stop_and_go, self.has_stop_and_go, has_eyesight_cruise_off, has_low_set_speed, self.has_torque_sweep]
+    torque_sweep = self.has_torque_sweep and self.torque_sweep_toggle.action_item.get_state()
+    available = [self.has_stop_and_go, self.has_stop_and_go, has_eyesight_cruise_off, has_low_set_speed, self.has_torque_sweep, torque_sweep]
     descriptions = [
       tr("Experimental feature to enable auto-resume during stop-and-go for certain supported Subaru platforms."),
       tr("Experimental feature to enable stop and go for Subaru Global models with manual handbrake. " +
@@ -75,11 +79,15 @@ class SubaruSettings(BrandSettings):
       tr("DANGER: turns the wheel hard, by itself, with more torque than normal. Only for a large, empty, closed lot. " +
          "Follow openpilot/tools/torque_sweep/TEST_PLAN.md. For the next drive only: sunnypilot does not steer except " +
          "during the test's runs, and this turns itself off with the car."),
+      tr("Skips the 15 mph runs. After a fault, the sweep also leaves out the torque that caused it and everything above. " +
+         "This turns itself off with the car."),
     ]
 
     for toggle, desc, is_available in zip(self.items, descriptions, available, strict=True):
       disabled_msg = self.disabled_msg(is_available)
       if toggle is self.low_set_speed_toggle and has_eyesight_cruise_off and not has_low_set_speed:
         disabled_msg = tr("Turn on \"Keep EyeSight Cruise Off\" first.")
+      elif toggle is self.torque_sweep_only_20_toggle and self.has_torque_sweep and not torque_sweep:
+        disabled_msg = tr("Turn on \"Steering Torque Sweep\" first.")
       toggle.action_item.set_enabled(is_available and ui_state.is_offroad())
       toggle.set_description(f"<b>{disabled_msg}</b><br><br>{desc}" if disabled_msg else desc)
