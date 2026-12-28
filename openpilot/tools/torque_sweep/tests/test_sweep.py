@@ -63,15 +63,18 @@ class TestSweep(unittest.TestCase):
       first = next(s for s in steps if s.level == level)
       self.assertTrue(first.override)
 
-  def test_only_20(self):
-    steps = ts.build_steps((20,))
-    self.assertEqual({20}, {s.speed for s in steps})
+  def test_only_10(self):
+    steps = ts.build_steps((ts.REPEAT_SPEED,))
+    self.assertEqual({10}, {s.speed for s in steps})
+    self.assertEqual({ts.REPEAT_HOLD_TIME}, {round(s.duration - s.level / ts.RAMP_RATE, 3) for s in steps if not s.override})
+    sweep, _ = run(Car(), Sweep(steps=steps))
+    self.assertEqual({End.DONE, End.OVERRIDDEN}, {end for _, end in sweep.results})
     self.assertEqual([2047, 2047, 2350, 2350], [s.level for s in steps if s.override])
     self.assertTrue(steps[0].override)
 
   def test_second_sweep_stays_below_fault(self):
     for fault_torque, levels in ((2350, {2047, 2243}), (2300, {2047, 2243}), (2243, {2047}), (2047, set()), (900, set())):
-      steps = ts.build_steps((20,), fault_torque)
+      steps = ts.build_steps((10,), fault_torque)
       self.assertEqual(levels, {s.level for s in steps})
       if levels:
         self.assertEqual({min(levels), max(levels)}, {s.level for s in steps if s.override})

@@ -136,8 +136,8 @@ class TestProcesses(unittest.TestCase):
     sweepd.kill()
     sweepd.wait()
     self.fault = False
-    Params().put_bool("SubaruTorqueSweepOnly20", True, block=True)
-    for fault_torque, expected in ((2047, 'No runs left'), (2350, '2047 at 20 mph (1/')):
+    Params().put_bool("SubaruTorqueSweepOnly10", True, block=True)
+    for fault_torque, expected in ((2047, 'No runs left'), (2350, '2047 at 10 mph (1/')):
       Params().put("SubaruTorqueSweepFaultTorque", fault_torque, block=True)
       sweepd = self._start('openpilot.tools.torque_sweep.torque_sweepd')
       out = self._drive(5)

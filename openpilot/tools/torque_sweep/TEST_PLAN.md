@@ -1,12 +1,26 @@
 # Test plan: steering torque sweep
 
-Status: third version, agreed on 2026-12-27, not run yet. It adds "If it faults at 15 mph" to the second version.
+Status: fourth version, for a 10 mph repeat, agreed on 2026-12-27 and not run yet. The third version was agreed and run on 2026-12-27.
 Any change to the limits, steps or stop conditions needs a new sign-off.
 Car: 2019 Outback, `SUBARU_OUTBACK_PREGLOBAL_2018`. Branch: `subaru-torque-sweep`, built on `subaru-preglobal-test` `b79a5c180f`.
 
 ## Question
 
 Does more torque than 2047 make the car corner harder at 15 and 20 mph, and by how much?
+
+## The 10 mph repeat (fourth version)
+
+"Torque Sweep: 10 mph Only" replaces "20 mph Only". Turn it on together with Steering Torque Sweep. Everything else in this plan applies.
+
+- 16 runs: 2047, 2243 and 2350, left and right, every hold twice, with an override check at 2047 and 2350 in each direction.
+- Holds last 3 s instead of 2 s, because the wheel was still turning when the first sweep's 1.5 s holds ended. A run covers up to 30 m.
+- The wheel turns further than at 15 and 20 mph. A run still ends at 360 degrees.
+- **After any fault, go home.** "If it faults at 15 mph" is about the third version and doesn't apply.
+- "Set Speeds Below 20 mph" has to be on.
+
+## What the second sweep showed (2026-12-27, 15 and 20 mph)
+
+All 28 runs finished without a fault. 2350 cornered about 19% harder than 2047 at 15 mph (7 to 33%), and about 31% at 20 mph (24 to 39%).
 
 ## What the first sweep showed (2026-12-27, 10 mph only)
 
@@ -138,3 +152,5 @@ That is a separate change and a separate test.
 - Second version, Claude: 2026-12-27
 - Third version, driver: 2026-12-27
 - Third version, Claude: 2026-12-27
+- Fourth version, driver: 2026-12-27
+- Fourth version, Claude: 2026-12-27

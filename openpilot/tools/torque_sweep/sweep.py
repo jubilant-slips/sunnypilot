@@ -13,6 +13,7 @@ STEER_MAX = 2047  # torque units that actuators.torque = 1 stands for
 RAMP_RATE = 2500  # torque units/s, set by the car controller's limits
 
 SPEEDS = (15, 20)  # mph
+REPEAT_SPEED = 10  # mph, on its own with longer holds. The first sweep's holds here ended before the wheel had settled
 LEVELS = (2047, 2243, 2350)  # the steering faulted between 2480 and 2550
 REPEATS = 2  # of every hold, single runs differ by about 10%
 
@@ -26,6 +27,7 @@ REST_TIME = 4.0  # s between runs, so the steering motor can cool
 
 # during a run
 HOLD_TIME = 2.0  # s at full torque
+REPEAT_HOLD_TIME = 3.0  # s
 OVERRIDE_TIME = 3.0  # s the driver has to turn the wheel against it
 OVERRIDE_PUSH_TIME = 0.5  # s of pushing that counts
 OVERRIDE_PUSH_TORQUE = 90  # driver torque that has to make openpilot give up more than OVERRIDE_RELEASE
@@ -88,7 +90,7 @@ class Step:
 
   @property
   def duration(self) -> float:
-    return self.level / RAMP_RATE + (OVERRIDE_TIME if self.override else HOLD_TIME)
+    return self.level / RAMP_RATE + (OVERRIDE_TIME if self.override else REPEAT_HOLD_TIME if self.speed == REPEAT_SPEED else HOLD_TIME)
 
 
 def build_steps(speeds: tuple[int, ...] = SPEEDS, fault_torque: int = 0) -> list[Step]:

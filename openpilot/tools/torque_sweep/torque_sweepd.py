@@ -7,7 +7,7 @@ from opendbc.sunnypilot.car.subaru.values_ext import SubaruFlagsSP
 from openpilot.common.params import Params
 from openpilot.common.realtime import Ratekeeper
 from openpilot.common.swaglog import cloudlog
-from openpilot.tools.torque_sweep.sweep import DT, SPEEDS, State, Sweep, build_steps
+from openpilot.tools.torque_sweep.sweep import DT, REPEAT_SPEED, SPEEDS, State, Sweep, build_steps
 
 
 def main():
@@ -22,7 +22,7 @@ def main():
 
   sm = messaging.SubMaster(['carState', 'carControl', 'carOutput', 'controlsState'], frequency=1 / DT)
   pm = messaging.PubMaster(['lateralManeuverPlan', 'alertDebug'])
-  speeds = SPEEDS[-1:] if params.get_bool("SubaruTorqueSweepOnly20") else SPEEDS
+  speeds = (REPEAT_SPEED,) if params.get_bool("SubaruTorqueSweepOnly10") else SPEEDS
   fault_torque = params.get("SubaruTorqueSweepFaultTorque", return_default=True)
   sweep = Sweep(steps=build_steps(speeds, fault_torque))
   logged = 0
