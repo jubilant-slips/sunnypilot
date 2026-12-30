@@ -3,7 +3,7 @@
 sunnypilot with openpilot longitudinal control for a pre-global Subaru, while EyeSight's emergency braking stays on.
 
 > [!CAUTION]
-> **Not ready for others yet.** This exact version has not been driven. Please don't install it until this note is gone.
+> **Not ready for others yet.** This version has only been driven for about 45 minutes, on one car. Please don't install it until this note is gone.
 
 > [!WARNING]
 > **If the comma goes dark while cruise is on, brake straight away.** EyeSight takes over and speeds up to its own set speed. Braking turns cruise off. Check that the comma's cable is firmly seated before every drive, and never unplug it while driving.
