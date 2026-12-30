@@ -13,7 +13,8 @@ sunnypilot with openpilot longitudinal control for a pre-global Subaru, while Ey
 | Car | What you get |
 | --- | --- |
 | 2019 Outback 2.5i with engine firmware `\xc4"@0\x07` | Everything below |
-| Other 2018-19 Outbacks | Only a new steering tune and the steering fault check |
+| Other 2018-19 Outbacks | Only a new steering tune, the steering fault check and the speed reading fix |
+| 2015-17 Outback, 2015-18 Legacy, 2017-18 Forester | Only the speed reading fix. Use normal sunnypilot |
 | Any other car | Nothing from this branch. Use normal sunnypilot |
 
 It needs a comma 3X or comma four. It has only been developed on one car.
@@ -87,6 +88,7 @@ Don't drive at anything to test emergency braking.
 
 | Part | Pull request |
 | --- | --- |
+| Speed reading fix | [sunnypilot/opendbc#640](https://github.com/sunnypilot/opendbc/pull/640) |
 | Safety | [sunnypilot/opendbc#623](https://github.com/sunnypilot/opendbc/pull/623) |
 | Speed control | [sunnypilot/opendbc#624](https://github.com/sunnypilot/opendbc/pull/624) |
 | Steering tune | [sunnypilot/opendbc#625](https://github.com/sunnypilot/opendbc/pull/625) |
