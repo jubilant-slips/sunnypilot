@@ -3,7 +3,7 @@
 sunnypilot with openpilot longitudinal control for a pre-global Subaru, while EyeSight's emergency braking stays on.
 
 > [!CAUTION]
-> **Not ready for others yet.** This version has only been driven for about 45 minutes, on one car. Please don't install it until this note is gone.
+> **Not ready for others yet.** The speed control has only been driven for about 45 minutes in its current form, on one car. The higher steering limit hasn't been driven together with it. Please don't install it until this note is gone.
 
 > [!WARNING]
 > **If the comma goes dark while cruise is on, brake straight away.** EyeSight takes over and speeds up to its own set speed. Braking turns cruise off. Check that the comma's cable is firmly seated before every drive, and never unplug it while driving.
@@ -13,7 +13,7 @@ sunnypilot with openpilot longitudinal control for a pre-global Subaru, while Ey
 | Car | What you get |
 | --- | --- |
 | 2019 Outback 2.5i with engine firmware `\xc4"@0\x07` | Everything below |
-| Other 2018-19 Outbacks | Only a new steering tune, the steering fault check and the speed reading fix |
+| Other 2018-19 Outbacks | Only a new steering tune, the higher steering limit, the steering fault check and the speed reading fix |
 | 2015-17 Outback, 2015-18 Legacy, 2017-18 Forester | Only the speed reading fix. Use normal sunnypilot |
 | Any other car | Nothing from this branch. Use normal sunnypilot |
 
@@ -76,6 +76,14 @@ All are off by default and can only be changed with the car off.
 
 The comma four has no Vehicle page. There, these two are in sunnylink.
 
+## Steering limit
+
+On 2018-19 Outbacks, openpilot can steer with a torque of up to 2243 instead of 2047, for tighter turns. It is always on.
+
+- One 2019 Outback had about 2.3 hours of openpilot steering with this limit and no fault. It only went above 2047 for 30 seconds, never above 40 mph.
+- The same car's steering stopped following openpilot until a restart when a test went past about 2500. **If you get a steering fault,** steer yourself, stop somewhere safe and restart the car. Then stop using this branch.
+- If you set your own Lateral Acceleration Factor, raise it by 10%. The built-in one went from 1.8 to 1.97. Leave Friction as it is.
+
 ## First drive
 
 1. Start with 20 minutes on roads you know, with a set speed of 25 mph or more.
@@ -92,6 +100,7 @@ Don't drive at anything to test emergency braking.
 | Safety | [sunnypilot/opendbc#623](https://github.com/sunnypilot/opendbc/pull/623) |
 | Speed control | [sunnypilot/opendbc#624](https://github.com/sunnypilot/opendbc/pull/624) |
 | Steering tune | [sunnypilot/opendbc#625](https://github.com/sunnypilot/opendbc/pull/625) |
+| Higher steering limit | [subaru-outback-2018-torque-2243](https://github.com/jubilant-slips/opendbc/tree/subaru-outback-2018-torque-2243) |
 | Steering fault check | [subaru-preglobal-steer-fault](https://github.com/jubilant-slips/opendbc/tree/subaru-preglobal-steer-fault) |
 | Keep EyeSight Cruise Off | [jubilant-slips/opendbc#2](https://github.com/jubilant-slips/opendbc/pull/2) |
 | Set Speeds Below 20 mph | [jubilant-slips/opendbc#1](https://github.com/jubilant-slips/opendbc/pull/1) |
