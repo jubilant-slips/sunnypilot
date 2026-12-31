@@ -84,6 +84,12 @@ On 2018-19 Outbacks, openpilot can steer with a torque of up to 2243 instead of 
 - The same car's steering stopped following openpilot until a restart when a test went past about 2500. **If you get a steering fault,** steer yourself, stop somewhere safe and restart the car. Then stop using this branch.
 - If you set your own Lateral Acceleration Factor, raise it by 10%. The built-in one went from 1.8 to 1.97. Leave Friction as it is.
 
+## EyeSight fault alert
+
+With Alpha longitudinal on, if EyeSight reports a fault, the comma shows **Radar Error: Restart the Car**, keeps steering and speed control for 3 seconds, then turns both off. **Take over as soon as you see it.** No drive log shows the car still braking for openpilot after an EyeSight fault.
+
+If the steering faults at the same time or during those 3 seconds, you see **LKAS Fault** instead and both turn off at once.
+
 ## First drive
 
 1. Start with 20 minutes on roads you know, with a set speed of 25 mph or more.
@@ -104,6 +110,7 @@ Don't drive at anything to test emergency braking.
 | Steering fault check | [subaru-preglobal-steer-fault](https://github.com/jubilant-slips/opendbc/tree/subaru-preglobal-steer-fault) |
 | Keep EyeSight Cruise Off | [jubilant-slips/opendbc#2](https://github.com/jubilant-slips/opendbc/pull/2) |
 | Set Speeds Below 20 mph | [jubilant-slips/opendbc#1](https://github.com/jubilant-slips/opendbc/pull/1) |
+| EyeSight fault alert | [jubilant-slips/opendbc#4](https://github.com/jubilant-slips/opendbc/pull/4) |
 
 Based on work by mpurnell1 and nathanakalish. This is a personal test branch, not an official sunnypilot release.
 
