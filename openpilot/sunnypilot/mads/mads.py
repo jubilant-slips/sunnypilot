@@ -10,6 +10,7 @@ from openpilot.cereal import log, custom
 from opendbc.car import structs
 from opendbc.car.hyundai.values import HyundaiFlags
 from openpilot.common.params import Params
+from openpilot.common.realtime import DT_CTRL
 from openpilot.sunnypilot.mads.helpers import MadsSteeringModeOnBrake, read_steering_mode_param, MADS_NO_ACC_MAIN_BUTTON
 from openpilot.sunnypilot.mads.state import StateMachine, GEARS_ALLOW_PAUSED_SILENT
 
@@ -23,6 +24,9 @@ SafetyModel = structs.CarParams.SafetyModel
 SET_SPEED_BUTTONS = (ButtonType.accelCruise, ButtonType.resumeCruise, ButtonType.decelCruise, ButtonType.setCruise)
 IGNORED_SAFETY_MODES = (SafetyModel.silent, SafetyModel.noOutput)
 
+# panda checks once per second that it gets the car's messages, and publishes the result at 10 Hz
+PANDA_FIRST_CHECK_TIME = 1.2  # seconds
+
 
 class ModularAssistiveDrivingSystem:
   def __init__(self, selfdrive):
@@ -34,6 +38,9 @@ class ModularAssistiveDrivingSystem:
     self.active = False
     self.available = False
     self.lateral_mismatch_counter = 0
+    self.panda_ready = False
+    self.panda_ready_counter = 0
+    self.enable_pending = False
     self.allow_always = False
     self.no_main_cruise = False
     self.selfdrive = selfdrive
@@ -116,6 +123,37 @@ class ModularAssistiveDrivingSystem:
              if ps.safetyModel not in IGNORED_SAFETY_MODES):
       self.lateral_mismatch_counter += 1
 
+  def update_panda_ready(self):
+    # Right after panda enters the car's safety mode, its first check can miss a message that it hasn't received yet.
+    # It reports that until the next check, and controlsMismatch would disable MADS until the next press.
+    # Only for startup: once ready, always ready.
+    if self.panda_ready:
+      return
+
+    panda_states = self.selfdrive.sm['pandaStates']
+    configs = self.CP.safetyConfigs
+    in_car_mode = len(panda_states) >= len(configs) and \
+                  all(ps.safetyModel == c.safetyModel for ps, c in zip(panda_states, configs, strict=False))
+    self.panda_ready_counter = self.panda_ready_counter + 1 if in_car_mode else 0
+    self.panda_ready = self.panda_ready_counter * DT_CTRL >= PANDA_FIRST_CHECK_TIME and \
+                       not any(ps.safetyRxChecksInvalid for ps in panda_states)
+
+  def hold_enable_until_panda_ready(self, CS: structs.CarState):
+    brake_disengages = self.steering_mode_on_brake == MadsSteeringModeOnBrake.DISENGAGE and self.pedal_pressed_non_gas_pressed(CS)
+    main_off = not (CS.cruiseState.available or self.allow_always or self.no_main_cruise)
+    if self.enabled or main_off or brake_disengages or self.events_sp.has(EventNameSP.lkasDisable):
+      self.enable_pending = False
+
+    elif not self.panda_ready:
+      if self.events_sp.has(EventNameSP.lkasEnable):
+        self.events_sp.remove(EventNameSP.lkasEnable)
+        self.enable_pending = True
+
+    elif self.enable_pending and all(ps.controlsAllowedLateral for ps in self.selfdrive.sm['pandaStates']
+                                     if ps.safetyModel not in IGNORED_SAFETY_MODES):
+      self.events_sp.add(EventNameSP.lkasEnable)
+      self.enable_pending = False
+
   def update_events(self, CS: structs.CarState):
     if not self.selfdrive.enabled and self.enabled:
       if CS.standstill:
@@ -185,6 +223,8 @@ class ModularAssistiveDrivingSystem:
       if self.selfdrive.CS_prev.cruiseState.available:
         self.events_sp.add(EventNameSP.lkasDisable)
 
+    self.hold_enable_until_panda_ready(CS)
+
     if self.steering_mode_on_brake == MadsSteeringModeOnBrake.DISENGAGE:
       if self.pedal_pressed_non_gas_pressed(CS):
         if self.enabled:
@@ -212,6 +252,7 @@ class ModularAssistiveDrivingSystem:
       return
 
     self.data_sample()
+    self.update_panda_ready()
 
     self.update_events(CS)
 
