@@ -111,6 +111,7 @@ Don't drive at anything to test emergency braking.
 | Keep EyeSight Cruise Off | [jubilant-slips/opendbc#2](https://github.com/jubilant-slips/opendbc/pull/2) |
 | Set Speeds Below 20 mph | [jubilant-slips/opendbc#1](https://github.com/jubilant-slips/opendbc/pull/1) |
 | EyeSight fault alert | [jubilant-slips/opendbc#4](https://github.com/jubilant-slips/opendbc/pull/4) |
+| No false Controls Mismatch at startup | [claude/trusting-allen-1o9sj1](https://github.com/jubilant-slips/sunnypilot/tree/claude/trusting-allen-1o9sj1) |
 
 Based on work by mpurnell1 and nathanakalish. This is a personal test branch, not an official sunnypilot release.
 
